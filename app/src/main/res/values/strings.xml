@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mijn Eerste Piano</string>
+
+    <string name="tab_practice">Oefenen</string>
+    <string name="tab_connection">Verbinding</string>
+
+    <string name="midi_unavailable">Deze tablet ondersteunt geen MIDI.</string>
+    <string name="status_connected">Verbonden met %1$s</string>
+    <string name="status_not_connected">Geen keyboard verbonden. Sluit het keyboard aan met een USB-kabel.</string>
+    <string name="devices_title">Gevonden apparaten</string>
+    <string name="devices_none">Nog geen apparaten gevonden.</string>
+    <string name="connect">Verbind</string>
+    <string name="send_test_note">Stuur testnoot (C4)</string>
+    <string name="log_title">Laatste toetsen</string>
+    <string name="log_hint">Druk op een toets van het keyboard. Elke toets verschijnt hier.</string>
+    <string name="log_entry">%1$s · kracht %2$d · %3$.1f ms vertraging</string>
+    <string name="log_entry_off">%1$s losgelaten</string>
+    <string name="latency_note">Vertraging = tijd tussen het binnenkomen van de toets via USB en het tonen in de app. Doel: onder de 20 ms.</string>
+
+    <string name="practice_hint">Speel de blauwe noot. De app wacht tot je hem goed hebt.</string>
+    <string name="practice_wrong">Bijna! Dat was %1$s. Kijk nog eens naar de blauwe noot.</string>
+    <string name="practice_good">Goed zo!</string>
+    <string name="practice_progress">Noot %1$d van %2$d</string>
+    <string name="show_note_names">Toon nootnamen</string>
+    <string name="done_title">Klaar!</string>
+    <string name="done_score">%1$d goed, %2$d mis</string>
+    <string name="again">Nog een keer</string>
+    <string name="restart">Opnieuw</string>
+</resources>

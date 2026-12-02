@@ -1,0 +1,15 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+
+# Imported songs (pop music etc.) must never be committed: this repo is public.
+imports/
+*.mid
+*.midi
+*.mxl
+*.musicxml
