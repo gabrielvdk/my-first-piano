@@ -60,7 +60,12 @@ fun ConnectionScreen(midi: MidiConnection) {
             Button(onClick = { midi.playNote(60) }, enabled = connected != null) {
                 Text(stringResource(R.string.send_test_note))
             }
+            OutlinedButton(onClick = { midi.testKeyLights() }, enabled = connected != null) {
+                Text(stringResource(R.string.test_key_lights))
+            }
         }
+
+        Text(stringResource(R.string.key_lights_hint), style = MaterialTheme.typography.bodySmall)
 
         Text(stringResource(R.string.devices_title), style = MaterialTheme.typography.titleMedium)
         if (devices.isEmpty()) Text(stringResource(R.string.devices_none))

@@ -12,6 +12,8 @@
     <string name="devices_none">Nog geen apparaten gevonden.</string>
     <string name="connect">Verbind</string>
     <string name="send_test_note">Stuur testnoot (C4)</string>
+    <string name="test_key_lights">Test lampjes</string>
+    <string name="key_lights_hint">Test lampjes: speelt C-D-E-F-G voor de rechterhand (kanaal 4) en twee lage noten voor de linkerhand (kanaal 3). Gaan de toetsen op het keyboard branden? Dan kan de app later de volgende toets laten oplichten.</string>
     <string name="log_title">Laatste toetsen</string>
     <string name="log_hint">Druk op een toets van het keyboard. Elke toets verschijnt hier.</string>
     <string name="log_entry">%1$s · kracht %2$d · %3$.1f ms vertraging</string>

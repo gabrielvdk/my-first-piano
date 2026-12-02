@@ -119,12 +119,30 @@ class MidiConnection(context: Context) {
     }
 
     /** Plays a short note on the keyboard's own speakers. */
-    fun playNote(note: Int, millis: Long = 400) {
-        send(MidiMessages.noteOn(note))
-        handler.postDelayed({ send(MidiMessages.noteOff(note)) }, millis)
+    fun playNote(note: Int, millis: Long = 400, channel: Int = 0, delayMillis: Long = 0) {
+        handler.postDelayed({ send(MidiMessages.noteOn(note, channel = channel)) }, delayMillis)
+        handler.postDelayed({ send(MidiMessages.noteOff(note, channel = channel)) }, delayMillis + millis)
+    }
+
+    /**
+     * Lighted-key test for Casio LK keyboards. Casio lights keys for notes on its
+     * "navigate" channels: channel 4 = right hand, channel 3 = left hand (0-based 3 and 2).
+     * Casio documents this for song files; this checks whether live MIDI lights them too.
+     */
+    fun testKeyLights() {
+        listOf(60, 62, 64, 65, 67).forEachIndexed { i, note ->
+            playNote(note, millis = 600, channel = RIGHT_HAND_NAVIGATE_CHANNEL, delayMillis = i * 700L)
+        }
+        listOf(48, 43).forEachIndexed { i, note ->
+            playNote(note, millis = 600, channel = LEFT_HAND_NAVIGATE_CHANNEL, delayMillis = 3600L + i * 700L)
+        }
     }
 
     companion object {
+        /** 0-based MIDI channels Casio uses for lesson parts (channel 4 and 3 on the keyboard). */
+        const val RIGHT_HAND_NAVIGATE_CHANNEL = 3
+        const val LEFT_HAND_NAVIGATE_CHANNEL = 2
+
         fun displayName(info: MidiDeviceInfo): String {
             val props = info.properties
             return props.getString(MidiDeviceInfo.PROPERTY_NAME)
