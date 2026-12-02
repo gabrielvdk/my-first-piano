@@ -31,8 +31,9 @@ fun OnScreenKeyboard(lowest: Int, highest: Int, onPress: (Int) -> Unit, modifier
 
     Canvas(
         modifier.pointerInput(lowest, highest) {
+            val scope = this // inside onPress, `this` is the PressGestureScope, which has no size
             detectTapGestures(onPress = { pos ->
-                val size = Size(this.size.width.toFloat(), this.size.height.toFloat())
+                val size = Size(scope.size.width.toFloat(), scope.size.height.toFloat())
                 layout(size).firstOrNull { (_, r) -> r.contains(pos) }?.let { (p, _) -> onPress(p) }
             })
         },
