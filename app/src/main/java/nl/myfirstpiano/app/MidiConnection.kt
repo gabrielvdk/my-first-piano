@@ -109,6 +109,7 @@ class MidiConnection(context: Context) {
         runCatching { device?.close() }
         outputPort = null
         inputPort = null
+        litKeys.clear()
         device = null
         _connectedName.value = null
     }
@@ -117,6 +118,25 @@ class MidiConnection(context: Context) {
     fun send(bytes: ByteArray) {
         runCatching { inputPort?.send(bytes, 0, bytes.size) }
     }
+
+    /** Keys currently lit on the keyboard: pitch to 0-based channel. */
+    private val litKeys = mutableMapOf<Int, Int>()
+
+    /**
+     * Lights exactly these keys on a Casio LK keyboard (pitch to 0-based channel) and
+     * turns off the rest. With the keyboard's "MIDI In Navigate" set to "Right hand off",
+     * notes on the right-hand channel light the key without sounding.
+     */
+    fun setKeyLights(wanted: Map<Int, Int>) {
+        litKeys.filter { (pitch, ch) -> wanted[pitch] != ch }
+            .forEach { (pitch, ch) -> send(MidiMessages.noteOff(pitch, channel = ch)) }
+        wanted.filter { (pitch, ch) -> litKeys[pitch] != ch }
+            .forEach { (pitch, ch) -> send(MidiMessages.noteOn(pitch, velocity = 64, channel = ch)) }
+        litKeys.clear()
+        litKeys.putAll(wanted)
+    }
+
+    fun clearKeyLights() = setKeyLights(emptyMap())
 
     /** Plays a short note on the keyboard's own speakers. */
     fun playNote(note: Int, millis: Long = 400, channel: Int = 0, delayMillis: Long = 0) {

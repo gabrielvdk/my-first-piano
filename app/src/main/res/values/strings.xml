@@ -13,7 +13,7 @@
     <string name="connect">Verbind</string>
     <string name="send_test_note">Stuur testnoot (C4)</string>
     <string name="test_key_lights">Test lampjes</string>
-    <string name="key_lights_hint">Test lampjes: speelt C-D-E-F-G voor de rechterhand (kanaal 4) en twee lage noten voor de linkerhand (kanaal 3). Gaan de toetsen op het keyboard branden? Dan kan de app later de volgende toets laten oplichten.</string>
+    <string name="key_lights_hint">Test lampjes: speelt C-D-E-F-G voor de rechterhand (kanaal 4) en twee lage noten voor de linkerhand (kanaal 3). Zet op het keyboard eerst MIDI In Navigate op Right hand off: dan lichten de toetsen op zonder geluid, en speel jij ze zelf. Op Off doen de lampjes niets.</string>
     <string name="log_title">Laatste toetsen</string>
     <string name="log_hint">Druk op een toets van het keyboard. Elke toets verschijnt hier.</string>
     <string name="log_entry">%1$s · kracht %2$d · %3$.1f ms vertraging</string>
@@ -25,6 +25,9 @@
     <string name="practice_good">Goed zo!</string>
     <string name="practice_progress">Noot %1$d van %2$d</string>
     <string name="show_note_names">Toon nootnamen</string>
+    <string name="lights_after_mistake">Lampjes: na een fout</string>
+    <string name="lights_always">Lampjes: altijd</string>
+    <string name="lights_off">Lampjes: uit</string>
     <string name="done_title">Klaar!</string>
     <string name="done_score">%1$d goed, %2$d mis</string>
     <string name="again">Nog een keer</string>

@@ -16,6 +16,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import nl.myfirstpiano.core.MidiEvent
 import nl.myfirstpiano.core.NoteNames
+import nl.myfirstpiano.core.Hand
 import nl.myfirstpiano.core.Song
 import nl.myfirstpiano.core.SongNote
 import nl.myfirstpiano.core.WaitModeSession
@@ -52,13 +54,23 @@ private data class PracticeUi(
     val stars: Int = 0,
     val lastWrongPitch: Int? = null,
     val lastWasGood: Boolean = false,
+    /** Step on which the learner played a wrong note, for "light after a mistake". */
+    val mistakeOnStep: Int? = null,
 )
+
+/** When the keyboard's lighted keys show the next note. Default: only after a mistake, so the learner reads first. */
+enum class KeyLightHint(val label: Int) {
+    AFTER_MISTAKE(R.string.lights_after_mistake),
+    ALWAYS(R.string.lights_always),
+    OFF(R.string.lights_off),
+}
 
 @Composable
 fun PracticeScreen(song: Song, midi: MidiConnection) {
     val session = remember(song) { WaitModeSession(song) }
     var ui by remember(song) { mutableStateOf(PracticeUi()) }
     var showNames by remember { mutableStateOf(false) }
+    var lightHint by remember { mutableStateOf(KeyLightHint.AFTER_MISTAKE) }
 
     fun press(pitch: Int) {
         val result = session.onNoteOn(pitch)
@@ -71,6 +83,11 @@ fun PracticeScreen(song: Song, midi: MidiConnection) {
             stars = session.stars(),
             lastWrongPitch = if (result == WaitModeSession.Result.WRONG) pitch else null,
             lastWasGood = result == WaitModeSession.Result.STEP_DONE,
+            mistakeOnStep = when (result) {
+                WaitModeSession.Result.WRONG -> session.stepIndex
+                WaitModeSession.Result.PARTIAL -> ui.mistakeOnStep
+                else -> null
+            },
         )
     }
 
@@ -80,8 +97,31 @@ fun PracticeScreen(song: Song, midi: MidiConnection) {
     }
 
     LaunchedEffect(midi, session) {
-        midi.events.collect { if (it is MidiEvent.NoteOn) press(it.note) }
+        midi.events.collect {
+            // Ignore anything on the navigate channels, in case the keyboard echoes the light notes back.
+            if (it is MidiEvent.NoteOn && it.channel != MidiConnection.RIGHT_HAND_NAVIGATE_CHANNEL &&
+                it.channel != MidiConnection.LEFT_HAND_NAVIGATE_CHANNEL
+            ) press(it.note)
+        }
     }
+
+    // Light the keys of the current note on the keyboard (Casio LK "navigate" channels).
+    LaunchedEffect(ui, lightHint) {
+        val show = !ui.finished && when (lightHint) {
+            KeyLightHint.ALWAYS -> true
+            KeyLightHint.AFTER_MISTAKE -> ui.mistakeOnStep == ui.stepIndex
+            KeyLightHint.OFF -> false
+        }
+        val remaining = session.remaining
+        midi.setKeyLights(
+            if (!show) emptyMap()
+            else session.currentStep.filter { it.pitch in remaining }.associate { note ->
+                note.pitch to if (note.hand == Hand.LEFT) MidiConnection.LEFT_HAND_NAVIGATE_CHANNEL
+                else MidiConnection.RIGHT_HAND_NAVIGATE_CHANNEL
+            },
+        )
+    }
+    DisposableEffect(midi) { onDispose { midi.clearKeyLights() } }
 
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -91,6 +131,9 @@ fun PracticeScreen(song: Song, midi: MidiConnection) {
             }
             Text(stringResource(R.string.show_note_names))
             Switch(checked = showNames, onCheckedChange = { showNames = it }, modifier = Modifier.padding(start = 8.dp))
+            TextButton(onClick = {
+                lightHint = KeyLightHint.entries[(lightHint.ordinal + 1) % KeyLightHint.entries.size]
+            }) { Text(stringResource(lightHint.label)) }
             TextButton(onClick = ::restart) { Text(stringResource(R.string.restart)) }
         }
 
