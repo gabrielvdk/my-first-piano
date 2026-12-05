@@ -1,17 +1,35 @@
 // Run with: node web/music.test.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { WaitMode, parseMessage, diatonicStep, dutchNameWithOctave } from './music.js';
+import { WaitMode, TempoMode, parseMessage, diatonicStep, dutchNameWithOctave, spell, spelledName, pitchOf, steps, barAt } from './music.js';
+import { parseLine, buildSong } from './notation.js';
+import { builtinSongs, LEVELS } from './songs.js';
+import { fingerSong, startPosition } from './fingering.js';
+import { importMusicXml, partsOf, musicXmlText } from './musicxml.js';
 
+// ---------- Note names and spelling ----------
 assert.equal(dutchNameWithOctave(66), 'Fis4');
 assert.equal(dutchNameWithOctave(58, true), 'Bes3');
 assert.equal(diatonicStep(64), 2);
 assert.equal(diatonicStep(59), -1);
+assert.equal(spelledName(6, -1), 'Bes');
+assert.equal(spelledName(2, -1), 'Es');
+assert.equal(spelledName(5, -1), 'As');
+assert.equal(spelledName(3, 1), 'Fis');
+assert.deepEqual(spell(66, 1), { step: 3, alter: 1 });   // Fis in G major
+assert.deepEqual(spell(70, -1), { step: 6, alter: -1 });  // Bes in F major
+assert.deepEqual(spell(65, 1), { step: 3, alter: 0 });    // F natural in G major
+assert.deepEqual(spell(63, 0), { step: 1, alter: 1 });    // Dis in C
+assert.deepEqual(spell(63, -2), { step: 2, alter: -1 });  // Es in B flat major
+assert.equal(pitchOf(-7, 0), 48);
+assert.equal(pitchOf(7, -1), 71);
+
+// ---------- MIDI ----------
 assert.deepEqual(parseMessage([0x90, 60, 0]), { type: 'off', note: 60, velocity: 0, channel: 0 });
 assert.equal(parseMessage([0xfe]), null);
 assert.equal(parseMessage([0x93, 62, 70]).channel, 3);
 
-const chord = { notes: [{ pitch: 60, beat: 0, duration: 1 }, { pitch: 64, beat: 1, duration: 1 }, { pitch: 67, beat: 1, duration: 1 }] };
+// ---------- Wait mode ----------
+const chord = { bars: [0], notes: [{ pitch: 60, beat: 0, duration: 1 }, { pitch: 64, beat: 1, duration: 1 }, { pitch: 67, beat: 1, duration: 1 }] };
 const m = new WaitMode(chord);
 assert.equal(m.play(62), 'wrong');
 assert.equal(m.play(60), 'step');
@@ -19,9 +37,157 @@ assert.equal(m.play(64), 'partial');
 assert.equal(m.play(64), 'ignored');
 assert.equal(m.play(67), 'done');
 assert.equal(m.stars, 1); // 3 right, 1 wrong = 75%: below 80%
+assert.deepEqual(m.hardBars(), [{ bar: 0, mistakes: 1 }]);
 
-const ode = JSON.parse(readFileSync(new URL('./songs/ode-an-die-freude.json', import.meta.url)));
-const o = new WaitMode(ode);
-for (const s of o.steps) for (const n of s) o.play(n.pitch);
-assert.equal(o.stars, 3);
+// Hints count as half a mistake.
+const h = new WaitMode({ bars: [0], notes: [{ pitch: 60, beat: 0, duration: 1, hand: 'R' }, { pitch: 62, beat: 1, duration: 1, hand: 'R' }] });
+h.hint(); h.hint(); h.play(60); h.play(62);
+assert.equal(h.hints, 1);
+assert.equal(h.accuracy, 2 / 2.5);
+
+// ---------- Notation ----------
+const line = parseLine('C4q D4q E4h | (C4E4G4)w~ | (C4E4G4)h rh', 'R', 4);
+assert.equal(line.notes.length, 9);
+assert.equal(line.notes.filter((n) => n.tied).length, 3);
+assert.deepEqual(line.bars, [0, 4, 8]);
+assert.throws(() => parseLine('C4q D4q | E4w', 'R', 4), /maat 1/);
+assert.equal(parseLine('F#4q Bb3h.', 'R', 4).notes.map((n) => n.pitch).join(), '66,58');
+// A pickup bar may be short.
+assert.deepEqual(parseLine('G4q | C5h. | C5h.', 'R', 3, 1).bars, [0, 1, 4]);
+
+// ---------- The built-in songs ----------
+const songs = builtinSongs();
+assert.equal(songs.length, 25, '25 songs');
+assert.equal(new Set(songs.map((s) => s.id)).size, 25, 'unique ids');
+for (let i = 1; i < songs.length; i++) assert.ok(songs[i].level >= songs[i - 1].level, `${songs[i].id}: levels go up`);
+assert.deepEqual([...new Set(songs.map((s) => s.level))], LEVELS.map((l) => l.n));
+for (const s of songs) {
+  for (const n of s.notes) {
+    assert.ok(n.finger >= 1 && n.finger <= 5, `${s.id}: every note has a finger`);
+    assert.equal(n.pitch, pitchOf(n.step, n.alter), `${s.id}: pitch matches spelling`);
+  }
+  // Level 1 stays in the C position with the right hand.
+  if (s.level === 1) assert.ok(s.notes.every((n) => n.hand === 'R' && n.pitch >= 60 && n.pitch <= 67), `${s.id}: C position`);
+  // Every song can be played through in wait mode.
+  const w = new WaitMode(s);
+  for (const st of w.steps) for (const n of st) w.play(n.pitch);
+  assert.equal(w.stars, 3, `${s.id}: playable`);
+}
+// The fingering of Ode an die Freude matches the hand-made one from the Android app.
+const ode = songs.find((s) => s.id === 'ode-an-die-freude');
+assert.equal(ode.notes.map((n) => n.finger).join(''), '334554321123322334554321123211');
+assert.deepEqual(startPosition(ode).R.map((k) => k.pitch), [60, 62, 64, 65, 67]);
+// Für Elise: E5 and D#5 alternate on fingers 5 and 4.
+const elise = songs.find((s) => s.id === 'fur-elise');
+assert.deepEqual(elise.notes.slice(0, 4).map((n) => n.finger), [5, 4, 5, 4]);
+// Amazing Grace has one tied note that is held, not played again.
+const grace = songs.find((s) => s.id === 'amazing-grace');
+assert.equal(grace.notes.filter((n) => n.tied).length, 1);
+assert.equal(steps(grace).length, grace.notes.length - 1);
+
+// ---------- Fingering ----------
+const scale = buildSong({ id: 't', title: 't', time: [4, 4], rh: 'C4q D4q E4q F4q | G4q A4q B4q C5q', lh: 'C3q B2q A2q G2q | F2q E2q D2q C2q' });
+const rf = scale.notes.filter((n) => n.hand === 'R').map((n) => n.finger);
+assert.equal(rf[0], 1);
+assert.ok(rf.includes(1, 1), 'right hand: thumb passes under in a scale');
+const lf = scale.notes.filter((n) => n.hand === 'L').map((n) => n.finger);
+assert.equal(lf[0], 1, 'left hand descending starts on the thumb');
+
+// ---------- Tempo mode ----------
+const tsong = { bars: [0, 4], notes: [0, 1, 2, 3].map((b) => ({ pitch: 60 + b * 2, beat: b, duration: 1, hand: 'R' })) };
+const t = new TempoMode(tsong);
+assert.equal(t.play(60, 0.05).result, 'good');
+assert.equal(t.play(62, 1.3).result, 'ok');
+assert.equal(t.play(70, 1.5).result, 'wrong');
+assert.deepEqual(t.advance(3.6).map((n) => n.pitch), [64, 66]);
+assert.deepEqual(t.counts, { good: 1, ok: 1, miss: 2, wrong: 1 });
+assert.equal(t.stars, 1);
+assert.equal(barAt(tsong, 4.5), 1);
+
+// ---------- MusicXML ----------
+const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <work><work-title>Test &amp; Piano</work-title></work>
+  <identification><creator type="composer">Iemand</creator></identification>
+  <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes><divisions>2</divisions><key><fifths>-1</fifths></key><time><beats>3</beats><beat-type>4</beat-type></time>
+        <staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+      <direction><sound tempo="72"/></direction>
+      <note><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><type>quarter</type><staff>1</staff>
+        <notations><technical><fingering>3</fingering></technical></notations></note>
+    </measure>
+    <measure number="1">
+      <note><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>4</duration><tie type="start"/><voice>1</voice><staff>1</staff></note>
+      <note><pitch><step>B</step><alter>-1</alter><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><voice>1</voice><staff>1</staff></note>
+      <backup><duration>6</duration></backup>
+      <note><pitch><step>F</step><octave>3</octave></pitch><duration>6</duration><voice>5</voice><staff>2</staff></note>
+      <note><chord/><pitch><step>A</step><octave>3</octave></pitch><duration>6</duration><voice>5</voice><staff>2</staff></note>
+    </measure>
+    <measure number="2">
+      <note><grace/><pitch><step>C</step><octave>5</octave></pitch><voice>1</voice><staff>1</staff></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><staff>1</staff></note>
+      <note><rest/><duration>4</duration><voice>1</voice><staff>1</staff></note>
+      <backup><duration>6</duration></backup>
+      <note><rest measure="yes"/><duration>6</duration><voice>5</voice><staff>2</staff></note>
+    </measure>
+  </part>
+</score-partwise>`;
+assert.deepEqual(partsOf(xml).map((p) => [p.name, p.staves, p.notes]), [['Piano', 2, 7]]);
+const imp = importMusicXml(xml, { id: 'x' });
+assert.equal(imp.title, 'Test & Piano');
+assert.equal(imp.composer, 'Iemand');
+assert.equal(imp.tempo, 72);
+assert.equal(imp.key, -1);
+assert.deepEqual(imp.time, [3, 4]);
+assert.deepEqual(imp.bars, [0, 1, 4]);
+assert.deepEqual(imp.notes.map((n) => [n.pitch, n.beat, n.duration, n.hand, !!n.tied]), [
+  [65, 0, 1, 'R', false], [53, 1, 3, 'L', false], [57, 1, 3, 'L', false], [70, 1, 2, 'R', false], [70, 3, 1, 'R', true], [69, 4, 1, 'R', false],
+]);
+assert.equal(imp.notes[0].finger, 3);
+assert.ok(imp.notes.every((n) => n.finger >= 1 && n.finger <= 5));
+assert.equal(imp.rests.length, 2);
+assert.equal(steps(imp).length, 3);
+assert.throws(() => importMusicXml('<score-timewise/>'), /timewise/);
+
+// A compressed .mxl file (zip with META-INF/container.xml).
+const enc = new TextEncoder();
+async function deflateRaw(bytes) {
+  const s = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function zip(files) {
+  const parts = [], central = [];
+  let offset = 0;
+  for (const [name, text] of files) {
+    const nameB = enc.encode(name), raw = enc.encode(text), data = await deflateRaw(raw);
+    const local = new Uint8Array(30 + nameB.length);
+    const dv = new DataView(local.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(8, 8, true); dv.setUint32(18, data.length, true); dv.setUint32(22, raw.length, true); dv.setUint16(26, nameB.length, true);
+    local.set(nameB, 30);
+    const cd = new Uint8Array(46 + nameB.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(10, 8, true); cv.setUint32(20, data.length, true); cv.setUint32(24, raw.length, true); cv.setUint16(28, nameB.length, true); cv.setUint32(42, offset, true);
+    cd.set(nameB, 46);
+    parts.push(local, data); central.push(cd);
+    offset += local.length + data.length;
+  }
+  const cdSize = central.reduce((a, c) => a + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, cdSize, true); ev.setUint32(16, offset, true);
+  const all = [...parts, ...central, end];
+  const out = new Uint8Array(all.reduce((a, c) => a + c.length, 0));
+  let p = 0;
+  for (const c of all) { out.set(c, p); p += c.length; }
+  return out;
+}
+const mxl = await zip([
+  ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="score/song.musicxml"/></rootfiles></container>'],
+  ['score/song.musicxml', xml],
+]);
+assert.equal(importMusicXml(await musicXmlText(mxl)).title, 'Test & Piano');
+
 console.log('All web music tests passed');

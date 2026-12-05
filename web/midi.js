@@ -16,6 +16,7 @@ export class Midi extends EventTarget {
 
   get supported() { return 'requestMIDIAccess' in navigator; }
   get name() { return this.input?.name ?? null; }
+  get canSend() { return !!this.output; }
 
   async connect() {
     this.access = await navigator.requestMIDIAccess({ sysex: false });
@@ -26,9 +27,13 @@ export class Midi extends EventTarget {
   pick() {
     const ins = [...this.access.inputs.values()];
     const outs = [...this.access.outputs.values()];
+    // Skip the software synth Windows offers as an output: it is not the keyboard.
+    const usable = (list) => list.filter((p) => p.state === 'connected' && !/wavetable|midi through/i.test(p.name));
     const prefer = (list) => list.find((p) => /casio/i.test(p.name)) ?? list[0] ?? null;
-    const input = prefer(ins.filter((p) => p.state === 'connected'));
-    const output = prefer(outs.filter((p) => p.state === 'connected'));
+    const input = prefer(usable(ins));
+    const outList = usable(outs);
+    const base = (name) => name.replace(/\s*\d+$/, '');
+    const output = (input && outList.find((p) => base(p.name) === base(input.name))) ?? prefer(outList);
     if (this.input && this.input !== input) this.input.onmidimessage = null;
     this.input = input;
     this.output = output;
@@ -38,6 +43,7 @@ export class Midi extends EventTarget {
         if (!ev) return;
         // Ignore echoes on the navigate channels, if the keyboard ever sends them back.
         if (ev.channel === RIGHT_NAV || ev.channel === LEFT_NAV) return;
+        ev.time = e.timeStamp;
         ev.delayMs = performance.now() - e.timeStamp;
         this.dispatchEvent(new CustomEvent('note', { detail: ev }));
       };

@@ -39,10 +39,39 @@ Songs are JSON files in `app/src/main/assets/songs/`. `core`'s tests check every
 Only public-domain songs are bundled. Imported songs (e.g. pop music) stay on the tablet and
 must never be committed: this repository is public.
 
-## Web version (in progress)
+## Web version
 
-`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android).
-It does the same as the Android app's practice screen, including lighting the next key on Casio LK keyboards.
+`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android). It needs no build step.
 
-- Run locally: `cd web && python -m http.server 8080`, then open http://localhost:8080 in Chrome or Edge.
-- Tests: `node web/music.test.mjs`
+- **Liedjes**: 25 public-domain songs in five levels, from five notes in the C position to Für Elise and
+  Bach's Prelude in C. Every song has a practice plan (Oefenplan): listen, hand position, each hand
+  step by step, both hands, then on tempo slowly and at full tempo. Steps tick off at two stars or more.
+- **Stap voor stap**: the app waits on each note. If you take longer than 2 seconds (adjustable), the key
+  lights up on the Casio (navigate channels 4 right / 3 left) and on screen. A light counts as half a
+  mistake, so reading without lights scores best. After a run the app points at the hardest bars.
+- **Op tempo**: count-in and metronome, the app plays the hand you are not practising; timing is scored.
+- **Finger numbers** are worked out automatically (`fingering.js`) and shown above/below the notes,
+  with a marker where the hand has to move.
+- **Mijn liedjes**: import MusicXML (`.musicxml`, `.xml` or compressed `.mxl`). Imported songs stay in
+  the browser's localStorage on that device only, together with progress and settings.
+- **Noten lezen**: single notes to find on the keyboard, seven levels (treble, bass, both clefs,
+  sharps and flats). Notes you miss or find slowly come back more often.
+- **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
+
+Online: https://gabrielvdk.github.io/my-first-piano/ (published by `.github/workflows/pages.yml` on every push that changes `web/`).
+
+Run locally: `node web/serve.mjs`, then open http://localhost:8080 in Chrome or Edge.
+Without a keyboard you can play with the on-screen keys or the computer keys `a w s e d f t g y h u j k` (C4 to C5; Shift = one octave lower).
+
+Tests: `node web/music.test.mjs`
+
+| File | What |
+| --- | --- |
+| `music.js` | Note names, spelling, wait and tempo scoring |
+| `notation.js`, `songs.js` | Compact song notation and the 25 built-in songs |
+| `fingering.js` | Automatic fingering and hand positions |
+| `musicxml.js`, `xml.js` | MusicXML and .mxl import |
+| `staff.js` | Sheet music drawing (treble and bass staff) |
+| `midi.js`, `audio.js` | Keyboard connection and key lights; sound on the tablet |
+| `trainers.js` | Note-reading and finger trainers |
+| `app.js`, `store.js` | Screens, practice flow, localStorage |
