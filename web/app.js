@@ -111,6 +111,7 @@ function renderInput() {
   const st = $('status');
   st.hidden = mode !== 'midi' && mode !== 'mic';
   $('tuneCard').hidden = mode !== 'mic';
+  $('keyboardCard').hidden = mode === 'mic'; // key lights and MIDI sound: only with a cable
   if (mode !== 'mic') stopTuning();
   if (mode === 'mic') {
     st.textContent = micError || (mic.running ? 'Luistert…' : mic.started ? 'Tik om te luisteren' : 'Klik om te luisteren');
@@ -254,6 +255,7 @@ function route() {
   leaveView?.();
   leaveView = null;
   noteHandler = null;
+  $('logBox').hidden = true;
   hideHandLayer();
   lightsOff();
   const hash = location.hash.replace(/^#\/?/, '');
@@ -262,7 +264,7 @@ function route() {
   else if (name === 'lezen') { show('lezen'); leaveView = lessons.enter(); }
   else if (name === 'les' && arg) { show('lezen'); leaveView = lessons.open(decodeURIComponent(arg)); }
   else if (name === 'vingers') { show('vingers'); leaveView = fingers.enter(); }
-  else if (name === 'instellingen') { show('instellingen'); keyboard.build(48, 84); noteHandler = (p) => log(`Toets ${dutchNameWithOctave(p)}`); leaveView = stopTuning; renderTuning(); }
+  else if (name === 'instellingen') { show('instellingen'); keyboard.build(48, 84); noteHandler = (p) => log(`Toets ${dutchNameWithOctave(p)}`); leaveView = stopTuning; renderTuning(); $('logBox').hidden = false; }
   else { show('home'); renderHome(); keyboard.build(48, 84); }
   window.scrollTo(0, 0);
 }
@@ -980,6 +982,13 @@ mic.addEventListener('frame', (e) => {
   nextTuneKey();
 });
 /** partial: stopped early, so keep the earlier measurements of the keys not played this time. */
+/** Keys that sound clearly different from the rest of the piano, e.g. " Let op: de Fis4 klinkt anders dan de rest." */
+function odd(result) {
+  const typical = median(Object.values(result));
+  const keys = Object.entries(result).filter(([, off]) => Math.abs(off - typical) >= 0.2).map(([p]) => dutchNameWithOctave(Number(p)));
+  if (!keys.length) return '';
+  return ` Let op: de ${keys.join(', de ')} ${keys.length > 1 ? 'klinken' : 'klinkt'} anders dan de rest; misschien moet de piano gestemd worden.`;
+}
 function finishTuning(partial = false) {
   document.body.classList.remove('tuning');
   $('tuneWhere').textContent = '';
@@ -992,7 +1001,7 @@ function finishTuning(partial = false) {
     mic.keyTuning = result;
     const avg = median(Object.values(result));
     $('tuneMsg').className = 'message good';
-    $('tuneMsg').textContent = `Klaar! ${Math.abs(avg) < 0.1 ? 'Je piano is mooi gestemd.' : `Je piano klinkt ongeveer ${Math.abs(Math.round(avg * 100))} cent te ${avg < 0 ? 'laag' : 'hoog'}.`} De app weet nu hoe hij klinkt.`;
+    $('tuneMsg').textContent = `Klaar! ${Math.abs(avg) < 0.1 ? 'Je piano is mooi gestemd.' : `Je piano klinkt ongeveer ${Math.abs(Math.round(avg * 100))} cent te ${avg < 0 ? 'laag' : 'hoog'}.`} De app weet nu hoe hij klinkt.${odd(result)}`;
   } else $('tuneMsg').textContent = '';
   $('tuneProgress').textContent = '';
   renderTuning();
@@ -1009,20 +1018,16 @@ function stopTuning() {
 }
 function renderTuning() {
   const running = !!tuneRun;
-  const shown = running ? tuneRun.result : settings.micTuning ?? {};
+  const shown = settings.micTuning ?? {};
   $('tuneStart').hidden = running;
   $('tuneStart').textContent = Object.keys(settings.micTuning ?? {}).length ? 'Opnieuw stemmen' : 'Start stemmen';
   $('tuneSkip').hidden = !running;
   $('tuneStop').hidden = !running;
   $('tuneClear').hidden = running || !Object.keys(settings.micTuning ?? {}).length;
-  const typical = median(Object.values(shown));
-  $('tuneResult').replaceChildren(...Object.entries(shown).sort((a, b) => a[0] - b[0]).map(([p, off]) => {
-    const chip = document.createElement('span');
-    chip.textContent = `${dutchNameWithOctave(Number(p))} ${cents(off)}`;
-    chip.title = 'Afwijking in cent (100 cent = een halve toon). Oranje: deze toets wijkt af van de rest van de piano.';
-    if (Math.abs(off - typical) >= 0.2) chip.className = 'off';
-    return chip;
-  }));
+  if (!running && !$('tuneMsg').textContent && Object.keys(shown).length) {
+    $('tuneMsg').className = 'message good';
+    $('tuneMsg').textContent = 'Je piano is gestemd: de app weet hoe hij klinkt.';
+  }
 }
 $('tuneStart').onclick = () => startTuning();
 $('tuneSkip').onclick = () => { if (tuneRun && !tuneRun.pause) nextTuneKey(); };

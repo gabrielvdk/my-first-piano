@@ -310,9 +310,9 @@ dialog select { width:100%; margin:10px 0 16px; }
 .connect-fallback p { margin:0 0 8px; }
 .connect-fallback .row { margin-top:0; gap:8px; }
 /* Tuning the piano for the microphone (Instellingen) */
-.tuneresult { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
-.tuneresult span { font-size:14px; padding:3px 10px; border-radius:999px; background:#fff; border:1px solid var(--line); }
-.tuneresult span.off { border-color:var(--accent); background:var(--accent-soft); }
+/* The log of heard keys (Instellingen), folded under the on-screen keyboard. */
+.logbox { max-width:1180px; margin:12px auto 0; color:var(--quiet); }
+.logbox summary { cursor:pointer; font-size:15px; padding:6px 0; }
 .tunewhere { font-size:18px; margin:4px 0; }
 .tunewhere:empty { display:none; }
 /* While tuning, the keyboard stays at the bottom of the screen and the key to play pulses. */

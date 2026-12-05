@@ -223,16 +223,14 @@
         <button id="tuneStop" class="ghost" hidden>Stop</button>
         <button id="tuneClear" class="ghost" hidden>Wissen</button>
       </div>
-      <div id="tuneResult" class="tuneresult"></div>
     </div>
-    <div class="card">
+    <div class="card" id="keyboardCard">
       <h2>Keyboard</h2>
       <p class="quiet">Zet op het keyboard <b>MIDI In Navigate</b> op <b>Right hand off</b>: dan lichten de toetsen op zonder geluid. Casio gebruikt kanaal 4 voor de rechterhand en kanaal 3 voor de linkerhand.</p>
       <div class="row">
         <button id="testLights" class="ghost">Test lampjes</button>
         <button id="testSound" class="ghost">Testnoot (C4)</button>
       </div>
-      <ul id="log" class="log"></ul>
     </div>
   </section>
 
@@ -248,6 +246,10 @@
     <div id="keys" class="keys" aria-label="Toetsen op het scherm"></div>
     <svg id="handLayer" class="handlayer" hidden aria-hidden="true"></svg>
   </div>
+  <details id="logBox" class="logbox" hidden>
+    <summary>Wat de app hoort</summary>
+    <ul id="log" class="log"></ul>
+  </details>
 </main>
 
 <dialog id="partDialog">
