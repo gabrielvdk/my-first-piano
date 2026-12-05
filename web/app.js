@@ -86,9 +86,17 @@ const computer = {
 // Phones and tablets (touch as the main input) have no computer keyboard to play on.
 const touchDevice = matchMedia('(hover: none) and (pointer: coarse)').matches;
 document.documentElement.classList.toggle('touch', touchDevice);
-// "Toch zo verder" on the rotate hint holds until the browser tab is closed.
-if (sessionStorage.getItem('rotateOk')) document.documentElement.classList.add('rotate-ok');
-document.getElementById('rotateDismiss').onclick = () => { sessionStorage.setItem('rotateOk', '1'); document.documentElement.classList.add('rotate-ok'); };
+// "Draai je scherm" on a phone or tablet held upright. Uses the screen's own orientation (not the window's
+// shape), so a tablet lying down never sees it. "Toch zo verder" holds until the browser tab is closed.
+function updateRotateHint() {
+  const type = screen.orientation?.type ?? (matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape');
+  const upright = type.startsWith('portrait');
+  document.getElementById('rotateHint').hidden = !(touchDevice && upright && !sessionStorage.getItem('rotateOk'));
+}
+document.getElementById('rotateDismiss').addEventListener('click', () => { sessionStorage.setItem('rotateOk', '1'); updateRotateHint(); });
+screen.orientation?.addEventListener('change', updateRotateHint);
+window.addEventListener('resize', updateRotateHint);
+updateRotateHint();
 function inputMode() {
   const s = settings.input;
   if (s && s !== 'auto' && !(s === 'keys' && touchDevice)) return s;
