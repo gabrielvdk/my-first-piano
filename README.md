@@ -41,7 +41,7 @@ must never be committed: this repository is public.
 
 ## Web version
 
-`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android). It needs no build step.
+`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android) or the microphone. It needs no build step.
 
 - **Liedjes**: 25 public-domain songs in five levels, from five notes in the C position to Für Elise and
   Bach's Prelude in C. Every song has a practice plan (Oefenplan): listen, hand position, each hand
@@ -57,6 +57,12 @@ must never be committed: this repository is public.
 - **Noten lezen**: single notes to find on the keyboard, seven levels (treble, bass, both clefs,
   sharps and flats). Notes you miss or find slowly come back more often.
 - **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
+- **Microfoon**: practise on an acoustic piano or a keyboard without a cable. The app listens through the
+  microphone (`pitch.js`: YIN pitch detection; a new note starts when the loudness jumps, so striking the same
+  key again counts too). One note at a time: in wait mode you play the notes of a chord one after another.
+  The app ignores its own sounds (example notes, the other hand, the metronome) while they sound. An octave jump
+  while the previous note still rings can be missed. Needs https or localhost; the header shows what the
+  microphone hears ("Hoort E4").
 
 Online: https://adiso.nl/notebynote/ (the app itself is at https://adiso.nl/notebynote/app/). It is hosted by the [adiso-site](https://github.com/gabrielvdk/adiso-site) repo: run `node web/publish.mjs ../adiso-site` to copy `web/` into a checkout of it, then commit and push there.
 
@@ -73,5 +79,6 @@ Tests: `node web/music.test.mjs`
 | `musicxml.js`, `xml.js` | MusicXML and .mxl import |
 | `staff.js` | Sheet music drawing (treble and bass staff) |
 | `midi.js`, `audio.js` | Keyboard connection and key lights; sound on the tablet |
+| `pitch.js` | Microphone input: pitch detection and note starts |
 | `trainers.js` | Note-reading and finger trainers |
 | `app.js`, `store.js` | Screens, practice flow, localStorage |

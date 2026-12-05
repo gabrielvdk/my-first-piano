@@ -6,13 +6,16 @@ import { builtinSongs, LEVELS } from './songs.js';
 import { startPosition as handStartPosition } from './fingering.js';
 import { musicXmlText, partsOf, importMusicXml } from './musicxml.js';
 import * as store from './store.js';
-import { tone, click, audioTimeOf } from './audio.js';
+import { tone, click, audioTimeOf, ownSound } from './audio.js';
+import { Microphone } from './pitch.js';
 import { readingTrainer, fingerTrainer } from './trainers.js';
 import { drawHand, tipFor } from './hand.js';
 import { createTour } from './tour.js';
 
 const $ = (id) => document.getElementById(id);
 const midi = new Midi();
+const mic = new Microphone();
+let micError = ''; // why the microphone does not work, shown in the status pill
 const settings = store.settings;
 
 // =====================================================================
@@ -22,9 +25,23 @@ const soundViaKeyboard = () => settings.sound !== 'tablet' && midi.canSend;
 
 /** Plays a note for the listener: on the keyboard's own speaker when connected, else on the tablet. */
 function playNote(pitch, seconds = 0.45, atPerfMs = null) {
-  if (soundViaKeyboard()) midi.playNote(pitch, seconds * 1000, 0, atPerfMs ? Math.max(0, atPerfMs - performance.now()) : 0);
-  else tone(pitch, seconds, atPerfMs ? audioTimeOf(atPerfMs) : null);
+  if (soundViaKeyboard()) {
+    midi.playNote(pitch, seconds * 1000, 0, atPerfMs ? Math.max(0, atPerfMs - performance.now()) : 0);
+    heardOwn(pitch, atPerfMs ?? performance.now(), (atPerfMs ?? performance.now()) + seconds * 1000 + 500);
+  } else tone(pitch, seconds, atPerfMs ? audioTimeOf(atPerfMs) : null);
 }
+
+// The microphone also hears the app itself (example notes, the other hand, the metronome, the chimes).
+// Every sound the app makes is noted here, and the microphone ignores that pitch while it sounds.
+let ownSounds = [];
+function heardOwn(pitch, from, until) {
+  const now = performance.now();
+  ownSounds = ownSounds.filter((s) => s.until > now);
+  if (mic.started) ownSounds.push({ pitch, from: from - 30, until: until + 150 });
+}
+ownSound.listener = heardOwn;
+/** True when a detected pitch is (probably) our own sound: the same pitch or an octave above it, while it sounds. */
+const isOwnSound = (pitch, at) => ownSounds.some((s) => at >= s.from && at <= s.until && (pitch === s.pitch || pitch === s.pitch + 12));
 
 // Computer keyboard as a piano, like in music software: the bottom letter row (Z S X D C …) is one octave,
 // the top row (Q 2 W 3 E …) the octave above it. Physical keys (e.code), so it works on any layout.
@@ -51,7 +68,7 @@ const computer = {
     keyboard.paint();
   },
 };
-// How you play: 'midi' (keyboard with a cable), 'mic' (later), 'keys' (computer keyboard) or 'screen' (tapping).
+// How you play: 'midi' (keyboard with a cable), 'mic' (a piano heard through the microphone), 'keys' (computer keyboard) or 'screen' (tapping).
 // Keys and taps always work; the choice decides what the app shows and says.
 // Phones and tablets (touch as the main input) have no computer keyboard to play on.
 const touchDevice = matchMedia('(hover: none) and (pointer: coarse)').matches;
@@ -79,11 +96,18 @@ function renderInput() {
   const mode = inputMode();
   for (const b of $('inputSeg').children) b.classList.toggle('on', b.dataset.input === mode);
   const st = $('status');
-  st.hidden = mode !== 'midi';
-  st.textContent = midi.name ? midi.name : 'Niet verbonden';
-  st.title = midi.name ? 'Verbonden' : 'Klik om te verbinden';
-  st.classList.toggle('on', !!midi.name);
-  st.classList.toggle('off', !midi.name);
+  st.hidden = mode !== 'midi' && mode !== 'mic';
+  if (mode === 'mic') {
+    st.textContent = micError || (mic.running ? 'Luistert…' : mic.started ? 'Tik om te luisteren' : 'Klik om te luisteren');
+    st.title = micError ? 'Klik om het opnieuw te proberen' : mic.running ? 'De app luistert naar je piano: speel één noot tegelijk' : 'Klik om de microfoon aan te zetten';
+    st.classList.toggle('on', mic.running && !micError);
+    st.classList.toggle('off', !mic.running || !!micError);
+  } else {
+    st.textContent = midi.name ? midi.name : 'Niet verbonden';
+    st.title = midi.name ? 'Verbonden' : 'Klik om te verbinden';
+    st.classList.toggle('on', !!midi.name);
+    st.classList.toggle('off', !midi.name);
+  }
   updatePcBar();
   keyboard.paint();
 }
@@ -500,7 +524,10 @@ function coachCurrent() {
   const n = cur[0];
   const hand = (x) => ((x.hand ?? 'R') === 'L' ? 'links' : 'rechts');
   if (cur.length > 1) {
-    message(`Akkoord: speel ${cur.length} noten tegelijk${$('fingers').checked ? ` (vingers ${cur.map((x) => `${x.finger ?? '?'} ${hand(x)}`).join(', ')})` : ''}.`);
+    const fingers = $('fingers').checked ? ` (vingers ${cur.map((x) => `${x.finger ?? '?'} ${hand(x)}`).join(', ')})` : '';
+    // The microphone hears one note at a time; wait mode also accepts the notes of a chord one after another.
+    if (inputMode() === 'mic') message(`Akkoord van ${cur.length} noten. De microfoon hoort één noot tegelijk: speel ze rustig na elkaar${fingers}.`);
+    else message(`Akkoord: speel ${cur.length} noten tegelijk${fingers}.`);
   } else if (n.shift && n.finger) {
     message(`Let op: je hand verhuist! Speel deze noot met vinger ${n.finger}${P.hands === 'RL' ? ` ${hand(n)}` : ''}.`);
   } else if ($('fingers').checked && n.finger) {
@@ -877,15 +904,49 @@ async function connect() {
   try { await midi.connect(); } catch (err) { st.hidden = false; st.textContent = 'Geen toegang tot MIDI'; st.title = err.message; return; }
   if (!midi.name) { st.textContent = 'Geen keyboard gevonden'; st.title = 'Sluit het keyboard aan met de USB-kabel en klik hier opnieuw'; }
 }
-$('status').onclick = () => { if (!midi.name) connect(); };
+$('status').onclick = () => {
+  if (inputMode() === 'mic') { if (!mic.running || micError) startMic(); }
+  else if (!midi.name) connect();
+};
 $('inputSeg').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
   settings.input = b.dataset.input;
   store.saveSettings();
+  if (settings.input === 'mic') startMic();
+  else if (mic.started) mic.stop();
   renderInput();
   if (settings.input === 'midi' && !midi.name) connect();
 };
+
+// ---------- Microphone ----------
+async function startMic() {
+  micError = '';
+  if (!mic.supported) micError = window.isSecureContext ? 'Microfoon kan niet in deze browser' : 'Microfoon werkt alleen via https';
+  else {
+    try { await mic.start(); } catch (err) {
+      micError = { NotAllowedError: 'Geen toegang tot de microfoon', NotFoundError: 'Geen microfoon gevonden', NotReadableError: 'Microfoon is bezet' }[err.name] ?? 'Microfoon lukt niet';
+      console.warn('Microfoon:', err);
+    }
+  }
+  renderInput();
+}
+mic.addEventListener('change', renderInput);
+mic.addEventListener('note', (e) => {
+  const { pitch, time } = e.detail;
+  if (inputMode() !== 'mic' || isOwnSound(pitch, performance.now())) return;
+  log(`${dutchNameWithOctave(pitch)} · microfoon`);
+  flash(pitch);
+  handleNote(pitch, time);
+});
+// What the microphone hears right now, in the status pill: you see it works before you play a song.
+mic.addEventListener('level', (e) => {
+  if (inputMode() !== 'mic' || micError || !mic.running) return;
+  const h = e.detail.heard;
+  $('status').textContent = h != null ? `Hoort ${dutchNameWithOctave(Math.round(h))}` : 'Luistert…';
+});
+// Browsers only start sound after a click or key press (e.g. after a reload with the microphone chosen).
+for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => { if (mic.started && !mic.running) mic.resume(); }, true);
 window.addEventListener('pagehide', () => midi.setLights(new Map()));
 // Computer keys: see LOWER / UPPER above. Arrow left/right move the letters an octave.
 window.addEventListener('keydown', (e) => {
@@ -918,4 +979,6 @@ renderInput();
 if (!settings.tourSeen) setTimeout(() => tour.start(), 400);
 // Chrome remembers the MIDI permission; connect straight away when it was granted before.
 navigator.permissions?.query({ name: 'midi' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {});
+// The same for the microphone, when that is how you play.
+if (inputMode() === 'mic') navigator.permissions?.query({ name: 'microphone' }).then((p) => { if (p.state === 'granted') startMic(); }).catch(() => {});
 

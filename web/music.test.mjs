@@ -5,6 +5,7 @@ import { parseLine, buildSong } from './notation.js';
 import { builtinSongs, LEVELS } from './songs.js';
 import { fingerSong, startPosition } from './fingering.js';
 import { importMusicXml, partsOf, musicXmlText } from './musicxml.js';
+import { yin, midiOf, NoteTracker } from './pitch.js';
 
 // ---------- Note names and spelling ----------
 assert.equal(dutchNameWithOctave(66), 'Fis4');
@@ -189,5 +190,78 @@ const mxl = await zip([
   ['score/song.musicxml', xml],
 ]);
 assert.equal(importMusicXml(await musicXmlText(mxl)).title, 'Test & Piano');
+
+// ---------- Microphone: pitch detection ----------
+const SR = 48000;
+const hz = (p) => 440 * 2 ** ((p - 69) / 12);
+let seed = 1;
+const noise = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5) * 2;
+/** A piano-like note: inharmonic partials (strong 2nd harmonic), a sharp attack and a decay. */
+function pianoInto(out, pitch, startSec, { amp = 0.3, decay = 1.2, fundamental = 1 } = {}) {
+  const f = hz(pitch), B = 0.0004;
+  const partials = [[1, fundamental], [2, 0.9], [3, 0.45], [4, 0.3], [5, 0.15], [6, 0.1]];
+  const s0 = Math.round(startSec * SR);
+  for (let i = s0; i < out.length; i++) {
+    const t = (i - s0) / SR;
+    const env = amp * Math.min(1, t / 0.003) * Math.exp(-t / decay) * (1 + Math.exp(-t / 0.08));
+    let v = 0;
+    for (const [k, g] of partials) {
+      const fk = k * f * Math.sqrt(1 + B * k * k);
+      if (fk < SR / 2) v += g * Math.sin(2 * Math.PI * fk * t) * Math.exp(-t * k * 0.6);
+    }
+    out[i] += env * v / 2;
+  }
+}
+function signal(seconds, notes, noiseLevel = 0.002) {
+  const out = new Float32Array(Math.round(seconds * SR));
+  for (let i = 0; i < out.length; i++) out[i] = noise() * noiseLevel;
+  for (const [pitch, at, opts] of notes) pianoInto(out, pitch, at, opts);
+  return out;
+}
+/** Feeds a signal to a NoteTracker the way the app does: the newest 2048 samples every 15 ms. */
+function listen(sig) {
+  const tr = new NoteTracker(SR);
+  const heard = [];
+  for (let end = 2048; end <= sig.length; end += Math.round(0.015 * SR)) {
+    const p = tr.process(sig.subarray(end - 2048, end), (end / SR) * 1000);
+    if (p != null) heard.push([p, Math.round((end / SR) * 1000)]);
+  }
+  return heard;
+}
+const pitches = (heard) => heard.map(([p]) => p);
+
+// YIN on a pure sine and on piano-like tones (no octave mistakes).
+const sine = new Float32Array(2048).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / SR));
+assert.ok(Math.abs(yin(sine, SR).freq - 440) < 1, 'sine 440 Hz');
+assert.equal(Math.round(midiOf(yin(sine, SR).freq)), 69);
+for (const p of [40, 48, 60, 64, 72, 79, 88]) {
+  const tone = signal(0.2, [[p, 0]]);
+  const r = yin(tone.subarray(4800, 4800 + 2048), SR);
+  assert.equal(Math.round(midiOf(r.freq)), p, `piano-like ${dutchNameWithOctave(p)}`);
+}
+// A low note with a weak fundamental is still heard at its own pitch.
+assert.equal(Math.round(midiOf(yin(signal(0.2, [[43, 0, { fundamental: 0.2 }]]).subarray(4800, 4800 + 2048), SR).freq)), 43);
+assert.equal(yin(signal(0.1, [], 0.05).subarray(0, 2048), SR), null, 'noise has no pitch');
+
+// Note starts: a melody, each note once, even while the previous one still sounds.
+const melody = signal(2.6, [[60, 0.2], [62, 0.6], [64, 1.0], [65, 1.4], [67, 1.8]]);
+assert.deepEqual(pitches(listen(melody)), [60, 62, 64, 65, 67]);
+// The start is reported quickly (within 120 ms).
+for (const [i, [, at]] of listen(melody).entries()) assert.ok(at - [200, 600, 1000, 1400, 1800][i] < 120, `note ${i} on time`);
+// The same key three times, without silence in between: recognised by the new attack.
+assert.deepEqual(pitches(listen(signal(2.0, [[64, 0.1], [64, 0.6], [64, 1.1, { amp: 0.2 }]]))), [64, 64, 64]);
+// A long dying note is one note, also a low one.
+assert.deepEqual(pitches(listen(signal(3.0, [[60, 0.1, { decay: 2 }]]))), [60]);
+assert.deepEqual(pitches(listen(signal(3.0, [[36, 0.1, { decay: 2, fundamental: 0.3 }]]))), [36]);
+// Silence and background noise: nothing.
+assert.deepEqual(listen(signal(1.0, [], 0.003)), []);
+// The previous key still rings (legato): the new note is heard, not the common low "sum" pitch (C4 + G4 = C3).
+for (const [a, b] of [[60, 62], [60, 64], [60, 67], [64, 60], [67, 60], [48, 55]]) {
+  assert.deepEqual(pitches(listen(signal(1.2, [[a, 0.1, { amp: 0.4 }], [b, 0.4, { amp: 0.25 }]]))), [a, b], `${a} then ${b} while ${a} rings`);
+}
+// High notes are not reported an octave low.
+for (const p of [84, 91, 96]) assert.deepEqual(pitches(listen(signal(0.8, [[p, 0.1]]))), [p]);
+// Quick notes (eighths at 120 bpm).
+assert.deepEqual(pitches(listen(signal(1.6, [[67, 0.1], [69, 0.35], [71, 0.6], [72, 0.85]]))), [67, 69, 71, 72]);
 
 console.log('All web music tests passed');
