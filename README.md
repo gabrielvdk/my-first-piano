@@ -63,6 +63,10 @@ must never be committed: this repository is public.
   The app ignores its own sounds (example notes, the other hand, the metronome) while they sound. An octave jump
   while the previous note still rings can be missed. Needs https or localhost; the header shows what the
   microphone hears ("Hoort E4").
+  **Instellingen > Microfoon: piano stemmen** lights one key at a time (C4 to C5 chromatic, plus C3, G3, G5, C6)
+  and measures how far each key of this piano is from standard pitch; other keys use the nearest measured one.
+  Without that, the app learns the piano's overall tuning while you play. The key the app waits for is accepted
+  up to 65 cents off; a key a semitone away still counts as that other key.
 
 Online: https://adiso.nl/notebynote/ (the app itself is at https://adiso.nl/notebynote/app/). It is hosted by the [adiso-site](https://github.com/gabrielvdk/adiso-site) repo: run `node web/publish.mjs ../adiso-site` to copy `web/` into a checkout of it, then commit and push there.
 

@@ -5,7 +5,7 @@ import { parseLine, buildSong } from './notation.js';
 import { builtinSongs, LEVELS } from './songs.js';
 import { fingerSong, startPosition } from './fingering.js';
 import { importMusicXml, partsOf, musicXmlText } from './musicxml.js';
-import { yin, midiOf, NoteTracker } from './pitch.js';
+import { yin, midiOf, NoteTracker, keyOffset } from './pitch.js';
 import { LESSONS, knownAfter, stepOf } from './lessondata.js';
 
 // ---------- Note names and spelling ----------
@@ -220,8 +220,9 @@ function signal(seconds, notes, noiseLevel = 0.002) {
   return out;
 }
 /** Feeds a signal to a NoteTracker the way the app does: the newest 2048 samples every 15 ms. */
-function listen(sig) {
+function listen(sig, expect = []) {
   const tr = new NoteTracker(SR);
+  tr.expect = expect;
   const heard = [];
   for (let end = 2048; end <= sig.length; end += Math.round(0.015 * SR)) {
     const p = tr.process(sig.subarray(end - 2048, end), (end / SR) * 1000);
@@ -262,6 +263,37 @@ for (const [a, b] of [[60, 62], [60, 64], [60, 67], [64, 60], [67, 60], [48, 55]
 }
 // High notes are not reported an octave low.
 for (const p of [84, 91, 96]) assert.deepEqual(pitches(listen(signal(0.8, [[p, 0.1]]))), [p]);
+// An old piano, 35 cents flat, with black keys: the tuning is learned, every key still right.
+const flat = [60, 61, 63, 66, 68, 70, 67, 65, 64].map((p, i) => [p - 0.35, 0.1 + i * 0.4]);
+assert.deepEqual(pitches(listen(signal(4.0, flat))), [60, 61, 63, 66, 68, 70, 67, 65, 64]);
+// One key badly out of tune (55 cents flat) is between two keys: not reported...
+assert.deepEqual(pitches(listen(signal(0.8, [[66 - 0.55, 0.1]]))), []);
+// ...unless it is the key the app waits for.
+assert.deepEqual(pitches(listen(signal(0.8, [[66 - 0.55, 0.1]]), [66])), [66]);
+// Waiting for Fis does not turn a G (a semitone away) into a Fis.
+assert.deepEqual(pitches(listen(signal(0.8, [[67, 0.1]]), [66])), [67]);
+assert.deepEqual(pitches(listen(signal(0.8, [[67 - 0.2, 0.1]]), [66])), [67]);
+// A tuned piano (Instellingen > Stemmen): each key measured on its own.
+assert.equal(keyOffset([65.6, 65.62, 65.58, 65.61], 66, 0, 4).toFixed(2), '-0.39');
+assert.equal(keyOffset([66.9, 67.0, 67.1, 66.95], 66, 0, 4), null, 'a G is not measured as Fis');
+assert.equal(keyOffset([65.6, 65.62], 66, 0, 4), null, 'too few pitches');
+function listenTuned(sig, keyTuning, expect = []) {
+  const tr = new NoteTracker(SR);
+  Object.assign(tr, { keyTuning, expect });
+  const heard = [];
+  for (let end = 2048; end <= sig.length; end += Math.round(0.015 * SR)) {
+    const p = tr.process(sig.subarray(end - 2048, end), (end / SR) * 1000);
+    if (p != null) heard.push(p);
+  }
+  return heard;
+}
+// Fis4 is 60 cents flat and G4 is in tune on this piano: without tuning that Fis is heard as an F...
+const uneven = signal(1.6, [[66 - 0.6, 0.1], [67, 0.8]]);
+assert.deepEqual(pitches(listen(uneven)), [65, 67]);
+// ...with the measured tuning both are right, also with no key expected.
+assert.deepEqual(listenTuned(uneven, { 66: -0.6, 67: 0 }), [66, 67]);
+// An F (a key not measured, next to Fis) uses the nearest measured key's offset, and is still an F.
+assert.deepEqual(listenTuned(signal(0.8, [[65 - 0.5, 0.1]]), { 66: -0.6, 67: 0 }), [65]);
 // Quick notes (eighths at 120 bpm).
 assert.deepEqual(pitches(listen(signal(1.6, [[67, 0.1], [69, 0.35], [71, 0.6], [72, 0.85]]))), [67, 69, 71, 72]);
 

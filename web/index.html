@@ -211,6 +211,19 @@
         <label class="check"><input type="checkbox" id="setMetronome"> Metronoom bij "Op tempo"</label>
       </div>
     </div>
+    <div class="card" id="tuneCard" hidden>
+      <h2>Microfoon: piano stemmen</h2>
+      <p class="quiet">Elke piano klinkt een beetje anders, en een oude piano is vaak wat lager gestemd. Speel de toetsen die oplichten, één voor één: de app onthoudt hoe elke toets van jouw piano klinkt en hoort je daarna beter. Het duurt ongeveer een minuut. Zet het apparaat stil neer, dicht bij de piano.</p>
+      <p id="tuneMsg" class="message"></p>
+      <p id="tuneProgress" class="quiet"></p>
+      <div class="row">
+        <button id="tuneStart">Start stemmen</button>
+        <button id="tuneSkip" class="ghost" hidden>Sla deze toets over</button>
+        <button id="tuneStop" class="ghost" hidden>Stop</button>
+        <button id="tuneClear" class="ghost" hidden>Wissen</button>
+      </div>
+      <div id="tuneResult" class="tuneresult"></div>
+    </div>
     <div class="card">
       <h2>Keyboard</h2>
       <p class="quiet">Zet op het keyboard <b>MIDI In Navigate</b> op <b>Right hand off</b>: dan lichten de toetsen op zonder geluid. Casio gebruikt kanaal 4 voor de rechterhand en kanaal 3 voor de linkerhand.</p>
