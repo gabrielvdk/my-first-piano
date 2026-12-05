@@ -1,10 +1,10 @@
 {
-  "name": "Mijn Eerste Piano",
-  "short_name": "Piano",
+  "name": "Note by Note",
+  "short_name": "Note by Note",
   "start_url": ".",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#fafafa",
-  "theme_color": "#1e66d0",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1E5EFF",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

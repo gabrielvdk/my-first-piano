@@ -39,10 +39,46 @@ Songs are JSON files in `app/src/main/assets/songs/`. `core`'s tests check every
 Only public-domain songs are bundled. Imported songs (e.g. pop music) stay on the tablet and
 must never be committed: this repository is public.
 
-## Web version (in progress)
+## Web version
 
-`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android).
-It does the same as the Android app's practice screen, including lighting the next key on Casio LK keyboards.
+`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android) or the microphone. It needs no build step.
 
-- Run locally: `cd web && python -m http.server 8080`, then open http://localhost:8080 in Chrome or Edge.
-- Tests: `node web/music.test.mjs`
+- **Liedjes**: 25 public-domain songs in five levels, from five notes in the C position to Für Elise and
+  Bach's Prelude in C. Every song has a practice plan (Oefenplan): listen, hand position, each hand
+  step by step, both hands, then on tempo slowly and at full tempo. Steps tick off at two stars or more.
+- **Stap voor stap**: the app waits on each note. If you take longer than 2 seconds (adjustable), the key
+  lights up on the Casio (navigate channels 4 right / 3 left) and on screen. A light counts as half a
+  mistake, so reading without lights scores best. After a run the app points at the hardest bars.
+- **Op tempo**: count-in and metronome, the app plays the hand you are not practising; timing is scored.
+- **Finger numbers** are worked out automatically (`fingering.js`) and shown above/below the notes,
+  with a marker where the hand has to move.
+- **Mijn liedjes**: import MusicXML (`.musicxml`, `.xml` or compressed `.mxl`). Imported songs stay in
+  the browser's localStorage on that device only, together with progress and settings.
+- **Noten lezen**: single notes to find on the keyboard, seven levels (treble, bass, both clefs,
+  sharps and flats). Notes you miss or find slowly come back more often.
+- **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
+- **Microfoon**: practise on an acoustic piano or a keyboard without a cable. The app listens through the
+  microphone (`pitch.js`: YIN pitch detection; a new note starts when the loudness jumps, so striking the same
+  key again counts too). One note at a time: in wait mode you play the notes of a chord one after another.
+  The app ignores its own sounds (example notes, the other hand, the metronome) while they sound. An octave jump
+  while the previous note still rings can be missed. Needs https or localhost; the header shows what the
+  microphone hears ("Hoort E4").
+
+Online: https://adiso.nl/notebynote/ (the app itself is at https://adiso.nl/notebynote/app/). It is hosted by the [adiso-site](https://github.com/gabrielvdk/adiso-site) repo: run `node web/publish.mjs ../adiso-site` to copy `web/` into a checkout of it, then commit and push there.
+
+Run locally: `node web/serve.mjs`, then open http://localhost:8080 in Chrome or Edge.
+Without a keyboard you can play with the on-screen keys or the computer keyboard, like in music software: the bottom letter row `Z S X D C V G B H N J M` is one octave, the top row `Q 2 W 3 E R 5 T 6 Y 7 U I` the octave above. The letters are shown on the on-screen keys; arrow left/right move them an octave. A short tutorial runs on the first visit and can be replayed with "? Uitleg".
+
+Tests: `node web/music.test.mjs`
+
+| File | What |
+| --- | --- |
+| `music.js` | Note names, spelling, wait and tempo scoring |
+| `notation.js`, `songs.js` | Compact song notation and the 25 built-in songs |
+| `fingering.js` | Automatic fingering and hand positions |
+| `musicxml.js`, `xml.js` | MusicXML and .mxl import |
+| `staff.js` | Sheet music drawing (treble and bass staff) |
+| `midi.js`, `audio.js` | Keyboard connection and key lights; sound on the tablet |
+| `pitch.js` | Microphone input: pitch detection and note starts |
+| `trainers.js` | Note-reading and finger trainers |
+| `app.js`, `store.js` | Screens, practice flow, localStorage |
