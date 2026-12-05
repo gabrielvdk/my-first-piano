@@ -55,9 +55,9 @@ const STEPS = (ctx) => [
   },
   {
     route: '#/lezen',
-    target: '#readLevels',
-    title: 'Noten lezen oefenen',
-    text: 'Je ziet één noot en speelt hem zo snel je kunt. Zo leer je bladmuziek lezen zonder na te denken. Begin bij niveau 1.',
+    target: '#nextLesson',
+    title: 'Noten leren lezen',
+    text: 'Nog nooit noten gelezen? Volg de 12 korte lessen: van de toetsen tot twee balken tegelijk, en elke les eindigt met een liedje. Daaronder kun je vrij oefenen.',
   },
   {
     route: '#/vingers',

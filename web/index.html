@@ -111,10 +111,37 @@
 
   <!-- ============ Note reading trainer ============ -->
   <section id="view-lezen" class="view" hidden>
-    <div class="card">
-      <h1>Noten lezen</h1>
-      <p class="quiet">Je ziet één noot. Speel hem op precies de goede plek. Hoe sneller je hem vindt, hoe beter je kunt lezen. Duurt het te lang, dan licht de toets op, maar zelf vinden telt het meest.</p>
-      <div id="readLevels" class="levelpick"></div>
+    <div id="lessonMap">
+      <div class="card intro lessons-intro">
+        <div>
+          <h1>Noten lezen<br><span class="accent">in 12 korte lessen</span></h1>
+          <p class="quiet">Nog nooit noten gelezen? Geen probleem. Je begint bij de toetsen, leert dan een paar herkenningspunten op de notenbalk en leest de rest vanaf daar. Elke les duurt een paar minuten en eindigt met een liedje.</p>
+          <div class="row wrap">
+            <button id="nextLesson" class="big">Begin met les 1</button>
+            <button id="reviewBtn" class="ghost" hidden>Herhaling van vandaag</button>
+          </div>
+        </div>
+        <div class="lesson-side">
+          <div id="streak" class="streak"></div>
+          <p id="knownCount" class="quiet"></p>
+          <div id="knownNotes" class="chips"></div>
+        </div>
+      </div>
+      <div id="lessonPath" class="lessonpath"></div>
+      <div class="card">
+        <h2>Vrij oefenen</h2>
+        <p class="quiet">Losse noten lezen, zo snel als je kunt. Noten die je lastig vindt, komen vaker terug. Duurt het te lang, dan licht de toets op, maar zelf vinden telt het meest.</p>
+        <div id="readLevels" class="levelpick"></div>
+      </div>
+    </div>
+    <div id="lessonPlay" class="card lesson" hidden>
+      <div class="row between">
+        <button id="lessonBack" class="ghost small">← Alle lessen</button>
+        <span id="lessonDots" class="lesson-dots"></span>
+      </div>
+      <p id="lessonKicker" class="lesson-kicker"></p>
+      <h2 id="lessonTitle"></h2>
+      <div id="lessonBody"></div>
     </div>
     <div id="readPlay" class="card trainer" hidden>
       <div class="row between">

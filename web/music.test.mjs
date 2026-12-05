@@ -6,6 +6,7 @@ import { builtinSongs, LEVELS } from './songs.js';
 import { fingerSong, startPosition } from './fingering.js';
 import { importMusicXml, partsOf, musicXmlText } from './musicxml.js';
 import { yin, midiOf, NoteTracker } from './pitch.js';
+import { LESSONS, knownAfter, stepOf } from './lessondata.js';
 
 // ---------- Note names and spelling ----------
 assert.equal(dutchNameWithOctave(66), 'Fis4');
@@ -263,5 +264,39 @@ for (const [a, b] of [[60, 62], [60, 64], [60, 67], [64, 60], [67, 60], [48, 55]
 for (const p of [84, 91, 96]) assert.deepEqual(pitches(listen(signal(0.8, [[p, 0.1]]))), [p]);
 // Quick notes (eighths at 120 bpm).
 assert.deepEqual(pitches(listen(signal(1.6, [[67, 0.1], [69, 0.35], [71, 0.6], [72, 0.85]]))), [67, 69, 71, 72]);
+
+// ---------- Note-reading lessons ----------
+{
+  const LET = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  const nameOf = (step) => `${LET[((step % 7) + 7) % 7]}${Math.floor(step / 7) + 4}`;
+  assert.equal(stepOf('C4'), 0);
+  assert.equal(stepOf('G2'), -10);
+  assert.equal(stepOf('G5'), 11);
+  assert.deepEqual(LESSONS.map((l) => l.n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  const all = knownAfter(12);
+  assert.equal(all.R.size, 12); // C4..G5
+  assert.equal(all.L.size, 11); // G2..C4
+  for (const l of LESSONS) {
+    const known = knownAfter(l.n);
+    for (const step of l.steps) {
+      const where = `les ${l.n} (${step.type})`;
+      if (step.type === 'melody') {
+        const song = buildSong({ ...step.song, level: 0 }); // throws when a bar doesn't add up
+        assert.ok(song.notes.length > 0, where);
+        if (step.names) continue; // with letters under the notes, nothing has to be known yet
+        for (const n of song.notes) {
+          assert.equal(n.alter, 0, `${where}: no sharps or flats`);
+          assert.ok(known[n.hand ?? 'R'].has(nameOf(n.step)), `${where} ${step.song.title}: ${nameOf(n.step)} is not taught yet`);
+        }
+      }
+      if (step.type === 'read') {
+        for (const n of step.pool) assert.ok(known[step.clef === 'L' ? 'L' : 'R'].has(n), `${where}: ${n} not taught yet`);
+        for (const n of step.poolL ?? []) assert.ok(known.L.has(n), `${where}: ${n} not taught yet (bass)`);
+        for (const n of step.focus ?? []) assert.ok(step.pool.includes(n), `${where}: focus ${n} not in pool`);
+      }
+      if (step.type === 'meet') for (const n of step.notes) assert.ok(known[step.clef].has(n.n), `${where}: meets ${n.n} that the lesson doesn't teach`);
+    }
+  }
+}
 
 console.log('All web music tests passed');

@@ -11,6 +11,8 @@ import { Microphone } from './pitch.js';
 import { readingTrainer, fingerTrainer } from './trainers.js';
 import { drawHand, tipFor } from './hand.js';
 import { createTour } from './tour.js';
+import { lessonCourse } from './lessons.js';
+import { createConnectGuide } from './connect.js';
 
 const $ = (id) => document.getElementById(id);
 const midi = new Midi();
@@ -61,6 +63,17 @@ const computer = {
     if (i >= 0 && i < 12) return codeLabel(LOWER[i]);
     if (i >= 12 && i - 12 < UPPER.length) return codeLabel(UPPER[i - 12]);
     return '';
+  },
+  /** Moves the letters by whole octaves so every pitch gets a letter (only when one is missing). */
+  reach(pitches) {
+    if (inputMode() !== 'keys' || pitches.every((p) => this.label(p))) return;
+    const fits = (b) => pitches.every((p) => p >= b && p <= b + 31);
+    let best = null;
+    for (let b = 24; b <= 72; b += 12) if (fits(b) && (best == null || Math.abs(b - this.base) < Math.abs(best - this.base))) best = b;
+    if (best == null) best = Math.max(24, Math.min(72, 12 * Math.floor(Math.min(...pitches) / 12)));
+    this.base = best;
+    updatePcBar();
+    keyboard.paint();
   },
   shift(octaves) {
     this.base = Math.max(24, Math.min(72, this.base + 12 * octaves));
@@ -177,6 +190,7 @@ function flash(p) {
  * `screen` (optional) overrides what the on-screen keys show.
  */
 function setLights(wanted, screen = null) {
+  computer.reach([...wanted.keys()]);
   const channels = new Map();
   for (const [p, hand] of wanted) channels.set(p, hand === 'L' ? LEFT_NAV : RIGHT_NAV);
   midi.setLights(channels);
@@ -243,7 +257,8 @@ function route() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [name, arg] = hash.split('/');
   if (name === 'liedje' && arg) openSong(decodeURIComponent(arg));
-  else if (name === 'lezen') { show('lezen'); leaveView = reading.enter(); }
+  else if (name === 'lezen') { show('lezen'); leaveView = lessons.enter(); }
+  else if (name === 'les' && arg) { show('lezen'); leaveView = lessons.open(decodeURIComponent(arg)); }
   else if (name === 'vingers') { show('vingers'); leaveView = fingers.enter(); }
   else if (name === 'instellingen') { show('instellingen'); keyboard.build(48, 84); noteHandler = (p) => log(`Toets ${dutchNameWithOctave(p)}`); }
   else { show('home'); renderHome(); keyboard.build(48, 84); }
@@ -860,9 +875,10 @@ window.addEventListener('resize', () => { if (!$('view-song').hidden && P.song &
 // =====================================================================
 // Trainers and settings
 // =====================================================================
-const ctx = { $, lookAt, marksWord, keyboard, setLights, lightsOff, playNote, settings, store, setNoteHandler: (fn) => { noteHandler = fn; } };
+const ctx = { $, reach: (ps) => computer.reach(ps), lookAt, marksWord, keyboard, setLights, lightsOff, playNote, settings, store, setNoteHandler: (fn) => { noteHandler = fn; } };
 const reading = readingTrainer(ctx);
 const fingers = fingerTrainer(ctx);
+const lessons = lessonCourse(ctx, reading);
 
 function initSettings() {
   $('setLights').value = settings.lights;
@@ -904,19 +920,30 @@ async function connect() {
   try { await midi.connect(); } catch (err) { st.hidden = false; st.textContent = 'Geen toegang tot MIDI'; st.title = err.message; return; }
   if (!midi.name) { st.textContent = 'Geen keyboard gevonden'; st.title = 'Sluit het keyboard aan met de USB-kabel en klik hier opnieuw'; }
 }
+// Picking "Keyboard" without one connected opens a step-by-step guide; it only closes once a keyboard
+// works or when you choose another way to play.
+const connectGuide = createConnectGuide({
+  midi,
+  touch: touchDevice,
+  onConnected: () => renderInput(),
+  onFallback: (mode) => chooseInput(mode),
+});
+function chooseInput(mode) {
+  settings.input = mode;
+  store.saveSettings();
+  if (mode === 'mic') startMic();
+  else if (mic.started) mic.stop();
+  renderInput();
+  if (mode === 'midi' && !midi.name) connectGuide.open();
+}
 $('status').onclick = () => {
   if (inputMode() === 'mic') { if (!mic.running || micError) startMic(); }
-  else if (!midi.name) connect();
+  else if (!midi.name) connectGuide.open();
 };
 $('inputSeg').onclick = (e) => {
   const b = e.target.closest('button');
   if (!b || b.disabled) return;
-  settings.input = b.dataset.input;
-  store.saveSettings();
-  if (settings.input === 'mic') startMic();
-  else if (mic.started) mic.stop();
-  renderInput();
-  if (settings.input === 'midi' && !midi.name) connect();
+  chooseInput(b.dataset.input);
 };
 
 // ---------- Microphone ----------
@@ -979,6 +1006,8 @@ renderInput();
 if (!settings.tourSeen) setTimeout(() => tour.start(), 400);
 // Chrome remembers the MIDI permission; connect straight away when it was granted before.
 navigator.permissions?.query({ name: 'midi' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {});
+// Chosen to play on a keyboard, but none came up: help connect it (or pick another way to play).
+if (settings.input === 'midi') setTimeout(() => { if (!midi.name && inputMode() === 'midi' && !document.querySelector('.tour-card')) connectGuide.open(); }, 1500);
 // The same for the microphone, when that is how you play.
 if (inputMode() === 'mic') navigator.permissions?.query({ name: 'microphone' }).then((p) => { if (p.state === 'granted') startMic(); }).catch(() => {});
 
