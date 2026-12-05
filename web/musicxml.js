@@ -94,7 +94,7 @@ export function importMusicXml(xml, { part = null, id = null, fileName = '' } = 
 
   let divisions = 1, key = null, time = null, tempo = null, staves = 1;
   const clefs = { 1: 'G', 2: 'F' };
-  const notes = [], rests = [], bars = [];
+  const notes = [], rests = [], bars = [], meters = [];
   let measureStart = 0;
   const handOf = (staff) => (staves >= 2 ? (staff >= 2 ? 'L' : 'R') : clefs[1] === 'F' ? 'L' : 'R');
 
@@ -105,7 +105,11 @@ export function importMusicXml(xml, { part = null, id = null, fileName = '' } = 
       if (c.name === 'attributes') {
         if (textAt(c, 'divisions')) divisions = Number(textAt(c, 'divisions')) || 1;
         if (key === null && textAt(c, 'key/fifths') != null) key = Number(textAt(c, 'key/fifths'));
-        if (time === null && textAt(c, 'time/beats')) time = [parseInt(textAt(c, 'time/beats'), 10) || 4, Number(textAt(c, 'time/beat-type')) || 4];
+        if (textAt(c, 'time/beats')) {
+          const t = [parseInt(textAt(c, 'time/beats'), 10) || 4, Number(textAt(c, 'time/beat-type')) || 4];
+          if (time === null) time = t;
+          else if (String(t) !== String(meters.at(-1)?.time ?? time)) meters.push({ beat: measureStart, time: t }); // e.g. a bar of 2/4 in 3/4
+        }
         if (textAt(c, 'staves')) staves = Number(textAt(c, 'staves'));
         for (const cl of childrenOf(c, 'clef')) clefs[cl.attrs.number ?? 1] = textAt(cl, 'sign');
       } else if (c.name === 'sound' || c.name === 'direction') {
@@ -161,6 +165,7 @@ export function importMusicXml(xml, { part = null, id = null, fileName = '' } = 
     notes: notes.sort((a, b) => a.beat - b.beat || a.pitch - b.pitch), rests,
     source: 'musicxml', part: partIndex,
   };
+  if (meters.length) song.meters = meters;
   return fingerSong(song);
 }
 

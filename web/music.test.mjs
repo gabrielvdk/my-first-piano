@@ -331,4 +331,28 @@ assert.deepEqual(pitches(listen(signal(1.6, [[67, 0.1], [69, 0.35], [71, 0.6], [
   }
 }
 
+// ---------- The Sinterklaas songs (web/sinterklaas/*.musicxml) ----------
+{
+  const { readFileSync } = await import('node:fs');
+  const bars = (song) => song.bars.map((b, i) => (song.bars[i + 1] ?? b + 99) - b).slice(0, -1);
+  const sint = (f) => importMusicXml(readFileSync(new URL(`sinterklaas/${f}.musicxml`, import.meta.url), 'utf8'));
+  const kap = sint('sinterklaas-kapoentje');
+  assert.deepEqual([kap.title, kap.key, kap.time, kap.notes.length], ['Sinterklaas kapoentje', 0, [6, 8], 24]);
+  assert.ok(bars(kap).every((l) => l === 3));
+  const bonne = sint('sinterklaasje-bonne-bonne-bonne');
+  assert.deepEqual([bonne.notes.length, bonne.bars.length], [32, 8]);
+  assert.ok(bars(bonne).every((l) => l === 4));
+  const boot = sint('zie-ginds-komt-de-stoomboot');
+  assert.deepEqual([boot.key, boot.time, boot.bars.length], [-1, [3, 4], 17]);
+  assert.deepEqual(bars(boot), [1, ...Array(15).fill(3)]); // upbeat, then 3/4
+  assert.ok(boot.notes.filter((n) => n.step === 6).every((n) => n.alter === -1)); // every B is a B flat
+  const maan = sint('zie-de-maan-schijnt-door-de-bomen');
+  assert.deepEqual([maan.key, maan.bars.length], [1, 17]);
+  assert.deepEqual(bars(maan), [1, 3, 2, 3, 3, 3, 2, 3, 3, 3, 3, 3, 2, 3, 3, 3]); // 3/4 with bars of 2/4
+  assert.deepEqual(maan.meters.map((m) => `${m.time.join('/')}@${m.beat}`), ['2/4@4', '3/4@6', '2/4@15', '3/4@17', '2/4@32', '3/4@34']);
+  assert.ok(maan.notes.filter((n) => n.step === 3).every((n) => n.alter === 1)); // every F is an F sharp
+  const hop = sint('hop-hop-hop');
+  assert.deepEqual([hop.key, hop.time, hop.bars.length], [-1, [2, 4], 12]);
+}
+
 console.log('All web music tests passed');
