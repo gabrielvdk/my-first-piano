@@ -3,7 +3,7 @@
 import { dutchNameWithOctave } from './music.js';
 
 /**
- * ctx: { midi, touch: boolean, onConnected(), onFallback(mode) }
+ * ctx: { midi, touch: boolean, onConnected(), onFallback(mode), onClose() }
  * Returns { open(), close(), isOpen() }.
  */
 export function createConnectGuide(ctx) {
@@ -193,8 +193,10 @@ export function createConnectGuide(ctx) {
     clearTimeout(timer);
     back?.remove();
     card?.remove();
+    const was = !!card;
     back = card = null;
     state = '';
+    if (was) ctx.onClose?.();
   }
 
   return { open, close, isOpen: () => !!card };

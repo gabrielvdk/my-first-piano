@@ -12,6 +12,7 @@ import { Microphone, keyOffset } from './pitch.js';
 import { readingTrainer, fingerTrainer } from './trainers.js';
 import { drawHand, tipFor } from './hand.js';
 import { createTour } from './tour.js';
+import { createInputPicker, inputName } from './inputpick.js';
 import { lessonCourse } from './lessons.js';
 import { createConnectGuide } from './connect.js';
 
@@ -279,6 +280,9 @@ function route() {
   else if (name === 'instellingen') { show('instellingen'); keyboard.build(48, 84); noteHandler = (p) => log(`Toets ${dutchNameWithOctave(p)}`); leaveView = stopTuning; renderTuning(); $('logBox').hidden = false; }
   else { show('home'); renderHome(); keyboard.build(48, 84); }
   window.scrollTo(0, 0);
+  // The first time you have to play (a song step, a lesson, the finger trainer): ask how you play.
+  const playing = (name === 'liedje' && sub === 'oefen') || name === 'les' || name === 'vingers';
+  if (playing && !inputChosen() && !tour.active) askInput(route);
 }
 window.addEventListener('hashchange', route);
 
@@ -490,7 +494,7 @@ function openSong(id, focusStep = null) {
   if (focusStep) {
     const chosen = plan.find((s) => s.id === focusStep);
     setFocus(true);
-    applyPlanStep(chosen ?? next, !!chosen);
+    applyPlanStep(chosen ?? next, !!chosen && inputChosen());
     return;
   }
   setFocus(false);
@@ -987,7 +991,7 @@ window.addEventListener('resize', () => { if (!$('view-song').hidden && P.song &
 // =====================================================================
 // Trainers and settings
 // =====================================================================
-const ctx = { $, reach: (ps) => computer.reach(ps), lookAt, marksWord, keyboard, setLights, lightsOff, playNote, settings, store, setNoteHandler: (fn) => { noteHandler = fn; } };
+const ctx = { $, reach: (ps) => computer.reach(ps), lookAt, marksWord, keyboard, setLights, lightsOff, playNote, settings, store, setNoteHandler: (fn) => { noteHandler = fn; }, whenInput: (fn) => (inputChosen() ? fn() : askInput(fn)) };
 const reading = readingTrainer(ctx);
 const fingers = fingerTrainer(ctx);
 const lessons = lessonCourse(ctx, reading);
@@ -1178,10 +1182,45 @@ const connectGuide = createConnectGuide({
   touch: touchDevice,
   onConnected: () => renderInput(),
   onFallback: (mode) => chooseInput(mode),
+  onClose: () => queueMicrotask(afterGuide),
 });
+
+// "Waarmee speel je?": asked the first time you need to play, explained for children (inputpick.js).
+// A choice from the header or the keyboard guide counts too. Someone who picked a way before this
+// question existed is not asked again.
+const inputChosen = () => !!settings.inputChosen || settings.input !== 'auto';
+let thenAfterInput = null;
+function afterGuide() {
+  if (connectGuide.isOpen()) return;
+  const fn = thenAfterInput;
+  thenAfterInput = null;
+  fn?.();
+}
+const inputPicker = createInputPicker({
+  touch: touchDevice,
+  midi,
+  current: inputMode,
+  pick: (mode) => {
+    chooseInput(mode);
+    renderInputSetting();
+    if (!connectGuide.isOpen()) afterGuide();
+  },
+});
+/** Asks how you play (unless that is known), then runs `then`, after connecting a keyboard if you chose one. */
+function askInput(then) {
+  if (inputPicker.isOpen() || connectGuide.isOpen()) return;
+  thenAfterInput = then;
+  inputPicker.open();
+}
+function renderInputSetting() {
+  $('inputNow').textContent = inputChosen() ? inputName(inputMode()) : 'Nog niet gekozen';
+}
+$('inputAgain').onclick = () => { thenAfterInput = null; inputPicker.open({ again: true }); };
 function chooseInput(mode) {
   settings.input = mode;
+  settings.inputChosen = true;
   store.saveSettings();
+  renderInputSetting();
   if (mode === 'mic') startMic();
   else if (mic.started) mic.stop();
   renderInput();
@@ -1257,13 +1296,15 @@ const tour = createTour({
   lightsOff,
   done: () => { if (!settings.tourSeen) { settings.tourSeen = true; store.saveSettings(); } },
 });
-$('tourBtn').onclick = () => tour.start();
+const startTour = () => (inputChosen() ? tour.start() : askInput(() => tour.start()));
+$('tourBtn').onclick = startTour;
 
 initSettings();
+renderInputSetting();
 route();
 loadSinterklaas();
 renderInput();
-if (!settings.tourSeen) setTimeout(() => tour.start(), 400);
+if (!settings.tourSeen) setTimeout(startTour, 400);
 // Chrome remembers the MIDI permission; connect straight away when it was granted before.
 navigator.permissions?.query({ name: 'midi' }).then((p) => { if (p.state === 'granted') connect(); }).catch(() => {});
 // Chosen to play on a keyboard, but none came up: help connect it (or pick another way to play).

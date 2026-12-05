@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS = {
   input: 'auto',       // how you play: 'auto', 'midi', 'mic' (microphone), 'keys' (computer keyboard), 'screen'
   micTuning: {},       // the piano as heard by the microphone, per key: { pitch: semitones off } (Instellingen > Stemmen)
   showHand: true,      // step by step: a hand on the keys that follows the song (and finger numbers on the notes)
+  inputChosen: false,  // the learner answered "Waarmee speel je?" (or picked a way to play some other way)
   tourSeen: false,     // the tutorial has been shown once
 };
 export const settings = load('settings', DEFAULT_SETTINGS);

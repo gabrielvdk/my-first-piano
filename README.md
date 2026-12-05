@@ -68,6 +68,10 @@ must never be committed: this repository is public.
   in `songtools.js`.
 - **Noten lezen**: single notes to find on the keyboard, seven levels (treble, bass, both clefs,
   sharps and flats). Notes you miss or find slowly come back more often.
+- **Waarmee speel je?** (`inputpick.js`): the first time you have to play (a song step, a lesson, reading or finger
+  practice, or the tutorial on a first visit), a dialog asks how you play and explains each way in Dutch for children:
+  keyboard with a cable, microphone, computer keys (hidden on touch devices) or the screen. Keyboard continues into the
+  connection guide when none is connected. The choice is remembered; change it in the header or under Instellingen.
 - **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
 - **Microfoon**: practise on an acoustic piano or a keyboard without a cable. The app listens through the
   microphone (`pitch.js`: YIN pitch detection; a new note starts when the loudness jumps, so striking the same

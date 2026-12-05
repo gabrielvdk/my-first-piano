@@ -74,7 +74,7 @@ export function readingTrainer(ctx) {
 
   function enter() {
     $('readPlay').hidden = true;
-    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, start);
+    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => start(lv)));
     keyboard.build(48, 84);
     ctx.setNoteHandler(onNote);
     return () => { clearTimeout(timer); S = null; };
@@ -198,7 +198,7 @@ export function readingTrainer(ctx) {
       row.appendChild(b);
     }
     $('readMsg').textContent = '';
-    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, start);
+    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => start(lv)));
   }
 
   return { enter };
