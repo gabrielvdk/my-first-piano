@@ -14,5 +14,3 @@ imports/
 *.mxl
 *.musicxml
 !web/piratenlied.musicxml
-# Except the example song that the web app loads once (it must be published with the app).
-!web/piratenlied.musicxml
