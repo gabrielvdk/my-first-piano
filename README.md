@@ -25,12 +25,11 @@ Songs are JSON files in `app/src/main/assets/songs/`. `core`'s tests check every
 ## Build
 
 - Tests only: `./gradlew :core:test` (works without an Android SDK).
-- App: `./gradlew :app:assembleDebug` with an Android SDK, or download the APK from the
-  latest **Build** run under the repository's Actions tab (artifact `mijn-eerste-piano-apk`).
+- App: `./gradlew :app:assembleDebug` with an Android SDK (there is no CI build: GitHub Actions is not used).
 
 ## Installing on the tablet
 
-1. Download and unzip the APK artifact from GitHub Actions.
+1. Build the APK locally (see above).
 2. Copy it to the tablet and open it. Allow "install unknown apps" for your file manager when asked.
 3. Connect the keyboard with a USB cable (USB-C on the tablet side), open the app, go to **Verbinding**.
 
