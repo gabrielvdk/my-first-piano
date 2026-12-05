@@ -5,6 +5,7 @@ import { buildSong } from './notation.js';
 import { WaitMode, LETTERS, pitchOf, dutchName, spell } from './music.js';
 import { StaffView, drawNoteRow, drawSingleNote } from './staff.js';
 import { chime } from './audio.js';
+import { askResume } from './resume.js';
 import { builtinSongs } from './songs.js';
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -123,6 +124,17 @@ export function lessonCourse(ctx, reading) {
     $('lessonBack').onclick = () => { location.hash = '#/lezen'; };
     L = { lesson, si: 0, scores: [] };
     ctx.setNoteHandler(onNote);
+    // Stopped halfway this lesson before? Carry on at that part, or start the lesson again.
+    const was = lesson.n ? store.getPaused('lesson', lesson.n) : null;
+    if (was && was.si > 0 && was.si < lesson.steps.length) {
+      askResume({
+        where: `Je was bij deel ${was.si + 1} van ${lesson.steps.length} van les ${lesson.n}.`,
+        resumeText: `Verder bij deel ${was.si + 1}.`,
+        onResume: () => { if (!L) return; L.si = was.si; L.scores = was.scores ?? []; runStep(); },
+        onRestart: () => { if (!L) return; store.clearPaused('lesson', lesson.n); runStep(); },
+      });
+      return stop;
+    }
     runStep();
     return stop;
   }
@@ -154,6 +166,10 @@ export function lessonCourse(ctx, reading) {
   function nextStep(score = null) {
     if (score != null) L.scores.push(score);
     L.si++;
+    if (L.lesson.n) {
+      if (L.si < L.lesson.steps.length) store.setPaused('lesson', L.lesson.n, { si: L.si, scores: L.scores });
+      else store.clearPaused('lesson', L.lesson.n);
+    }
     runStep();
   }
 

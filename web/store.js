@@ -25,10 +25,23 @@ export const DEFAULT_SETTINGS = {
   input: 'auto',       // how you play: 'auto', 'midi', 'mic' (microphone), 'keys' (computer keyboard), 'screen'
   micTuning: {},       // the piano as heard by the microphone, per key: { pitch: semitones off } (Instellingen > Stemmen)
   showHand: true,      // step by step: a hand on the keys that follows the song (and finger numbers on the notes)
+  inputChosen: false,  // the learner answered "Waarmee speel je?" (or picked a way to play some other way)
   tourSeen: false,     // the tutorial has been shown once
 };
 export const settings = load('settings', DEFAULT_SETTINGS);
 export const saveSettings = () => save('settings', settings);
+
+// ---------- Stopped halfway ----------
+// Where you stopped in a song step, a lesson or a trainer round, so you can carry on later.
+// { [kind:key]: { ...state, at: timestamp } }. Kept for a week.
+const paused = load('paused', {});
+const WEEK = 7 * 24 * 3600 * 1000;
+export function getPaused(kind, key) {
+  const p = paused[`${kind}:${key}`];
+  return p && Date.now() - p.at < WEEK ? p : null;
+}
+export function setPaused(kind, key, state) { paused[`${kind}:${key}`] = { ...state, at: Date.now() }; save('paused', paused); }
+export function clearPaused(kind, key) { if (paused[`${kind}:${key}`]) { delete paused[`${kind}:${key}`]; save('paused', paused); } }
 
 // ---------- Progress per song ----------
 // { [songId]: { plan: { [stepId]: true }, stars: { [stepId]: 1..3 }, last: timestamp } }

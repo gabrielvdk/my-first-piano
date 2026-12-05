@@ -312,6 +312,27 @@ dialog select { width:100%; margin:10px 0 16px; }
 .connect-fallback { margin-top:16px; border-top:1px solid var(--line); padding-top:12px; }
 .connect-fallback p { margin:0 0 8px; }
 .connect-fallback .row { margin-top:0; gap:8px; }
+/* "Waarmee speel je?" (inputpick.js): four tiles with a big picture and one line */
+.inputpick-card { width:min(760px, calc(100vw - 24px)); outline:none; text-align:center; }
+.inputpick-card h3 { font-size:26px; margin:2px 0 14px; }
+.inputpick-list { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:0 0 10px; }
+.inputpick-option { position:relative; display:flex; flex-direction:column; align-items:center; gap:6px; padding:22px 12px 16px; border-radius:16px; background:#fff; color:var(--ink); border:2px solid var(--line); font-weight:400; }
+.inputpick-option:hover, .inputpick-option:focus-visible { background:var(--blue-soft); border-color:var(--blue); color:var(--ink); transform:translateY(-2px); }
+.inputpick-option.on { border-color:var(--blue); background:var(--blue-soft); }
+.inputpick-icon svg { width:64px; height:64px; fill:none; stroke:var(--blue); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.inputpick-title { font-weight:700; font-size:18px; color:var(--ink); }
+.inputpick-text { font-size:14px; line-height:1.35; color:var(--quiet); }
+.inputpick-tag { position:absolute; top:-10px; left:50%; transform:translateX(-50%); white-space:nowrap; font-size:12px; font-weight:700; color:#fff; background:var(--accent); border-radius:999px; padding:3px 10px; }
+.inputpick-found, .inputpick-warn { font-size:13px; font-weight:700; }
+.inputpick-found { color:var(--green); }
+.inputpick-warn { color:var(--accent); }
+.inputpick-later { margin:4px 0 0; font-size:14px; }
+.resume-card { width:min(520px, calc(100vw - 24px)); }
+.resume-card h3 { margin-bottom:6px; }
+.resume-where { margin:0 0 14px; font-size:16px; }
+.resume-card .inputpick-icon svg { width:52px; height:52px; }
+.resume-card .inputpick-option.on .inputpick-icon svg { fill:var(--blue); }
+.inputsetting { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 0 14px; margin-bottom:8px; border-bottom:1px solid var(--line); font-size:17px; }
 /* Tuning the piano for the microphone (Instellingen) */
 /* The log of heard keys (Instellingen), folded under the on-screen keyboard. */
 .logbox { max-width:1180px; margin:12px auto 0; color:var(--quiet); }
