@@ -910,17 +910,45 @@ async function startTuning() {
   if (!mic.running) await startMic();
   if (!mic.running) { $('tuneMsg').textContent = 'Zet eerst de microfoon aan: klik bovenaan op de knop naast Microfoon.'; return; }
   tuneRun = { i: 0, result: {}, heard: [], wrong: [], shownAt: 0, pause: false };
+  document.body.classList.add('tuning'); // keeps the keyboard in view, right under the instructions
   showTuneKey();
+  $('tuneCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   renderTuning();
 }
+/** Where to find a key on a real piano, for someone who has never played: black-key groups and the middle. */
+function whereIs(p) {
+  const spot = [
+    'de witte toets links van een groepje van twee zwarte toetsen',
+    'de linker zwarte toets van een groepje van twee',
+    'de witte toets tussen de twee zwarte toetsen van een groepje van twee',
+    'de rechter zwarte toets van een groepje van twee',
+    'de witte toets rechts van een groepje van twee zwarte toetsen',
+    'de witte toets links van een groepje van drie zwarte toetsen',
+    'de linker zwarte toets van een groepje van drie',
+    'de witte toets tussen de eerste en de tweede zwarte toets van een groepje van drie',
+    'de middelste zwarte toets van een groepje van drie',
+    'de witte toets tussen de tweede en de derde zwarte toets van een groepje van drie',
+    'de rechter zwarte toets van een groepje van drie',
+    'de witte toets rechts van een groepje van drie zwarte toetsen',
+  ][p % 12];
+  const area = {
+    3: 'iets links van het midden van de piano',
+    4: 'in het midden van de piano (de C4 is de middelste C, meestal recht voor het merk)',
+    5: 'iets rechts van het midden van de piano',
+    6: 'rechts op de piano',
+  }[Math.floor(p / 12) - 1] ?? '';
+  return `Het is ${spot}, ${area}.`;
+}
+
 function showTuneKey() {
   const k = TUNE_KEYS[tuneRun.i];
   if (k == null) { finishTuning(); return; }
   Object.assign(tuneRun, { heard: [], wrong: [], shownAt: performance.now(), pause: false });
-  setLights(new Map([[k, 'R']]), new Map([[k, { cls: 'target' }]]));
+  setLights(new Map([[k, 'R']]), new Map([[k, { cls: 'hint', label: dutchName(k) }]]));
   const m = $('tuneMsg');
   m.className = 'message';
-  m.textContent = `Speel de ${dutchNameWithOctave(k)}: de oranje toets. Laat hem even klinken.`;
+  m.textContent = `Speel de ${dutchNameWithOctave(k)}: de oranje toets op het toetsenbord hieronder. Laat hem even klinken.`;
+  $('tuneWhere').textContent = whereIs(k);
   $('tuneProgress').textContent = `Toets ${tuneRun.i + 1} van ${TUNE_KEYS.length}`;
 }
 function nextTuneKey() {
@@ -939,7 +967,7 @@ mic.addEventListener('frame', (e) => {
   if (Math.abs(heard - k - guess) <= 0.75) run.heard.push(heard);
   else if (run.wrong.push(heard) === 10 && run.heard.length < 5) {
     $('tuneMsg').className = 'message wrong';
-    $('tuneMsg').textContent = `Dat klinkt als een ${dutchNameWithOctave(Math.round(median(run.wrong) - guess))}. Speel de oranje toets: de ${dutchNameWithOctave(k)}.`;
+    $('tuneMsg').textContent = `Dat klinkt als een ${dutchNameWithOctave(Math.round(median(run.wrong) - guess))}. Speel de oranje toets: de ${dutchNameWithOctave(k)}. ${whereIs(k)}`;
     run.wrong = [];
   }
   const off = keyOffset(run.heard, k, guess, 15);
@@ -953,6 +981,8 @@ mic.addEventListener('frame', (e) => {
 });
 /** partial: stopped early, so keep the earlier measurements of the keys not played this time. */
 function finishTuning(partial = false) {
+  document.body.classList.remove('tuning');
+  $('tuneWhere').textContent = '';
   const result = partial ? { ...settings.micTuning, ...tuneRun.result } : tuneRun.result;
   tuneRun = null;
   lightsOff();
@@ -969,6 +999,8 @@ function finishTuning(partial = false) {
 }
 function stopTuning() {
   if (!tuneRun) return;
+  document.body.classList.remove('tuning');
+  $('tuneWhere').textContent = '';
   tuneRun = null;
   lightsOff();
   $('tuneMsg').textContent = '';
