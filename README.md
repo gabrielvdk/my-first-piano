@@ -58,7 +58,7 @@ must never be committed: this repository is public.
   sharps and flats). Notes you miss or find slowly come back more often.
 - **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
 
-Online: https://gabrielvdk.github.io/my-first-piano/ (published by `.github/workflows/pages.yml` on every push that changes `web/`).
+Online: https://adiso.nl/notebynote/ (the app itself is at https://adiso.nl/notebynote/app/). It is hosted by the [adiso-site](https://github.com/gabrielvdk/adiso-site) repo: run `node web/publish.mjs ../adiso-site` to copy `web/` into a checkout of it, then commit and push there.
 
 Run locally: `node web/serve.mjs`, then open http://localhost:8080 in Chrome or Edge.
 Without a keyboard you can play with the on-screen keys or the computer keys `a w s e d f t g y h u j k` (C4 to C5; Shift = one octave lower).

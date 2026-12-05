@@ -1,4 +1,4 @@
-// Mijn Eerste Piano (web): songs, practice modes, MusicXML import and the trainers.
+// Note by Note (web version of Mijn Eerste Piano): songs, practice modes, MusicXML import and the trainers.
 import { WaitMode, TempoMode, steps, barRange, songLength, dutchName, dutchNameWithOctave, isBlack, noteName, spell, measureBeats } from './music.js';
 import { Midi, RIGHT_NAV, LEFT_NAV } from './midi.js';
 import { StaffView } from './staff.js';

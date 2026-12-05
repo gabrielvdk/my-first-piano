@@ -1,6 +1,6 @@
 {
-  "name": "Mijn Eerste Piano",
-  "short_name": "Piano",
+  "name": "Note by Note",
+  "short_name": "Note by Note",
   "start_url": ".",
   "display": "fullscreen",
   "orientation": "landscape",
