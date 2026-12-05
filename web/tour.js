@@ -39,7 +39,7 @@ const STEPS = (ctx) => [
     route: '#/liedje/mary',
     target: '.plan',
     title: 'Het oefenplan',
-    text: 'Elk liedje heeft een oefenplan. Volg de stappen: eerst <b>luisteren</b>, dan je <b>hand op de goede plek</b> leggen, dan stap voor stap spelen dan <b>op tempo</b> en tot slot <b>helemaal zelf</b>, zonder metronoom en lampjes. Een vinkje betekent: gedaan.',
+    text: 'Elk liedje heeft een oefenplan. Volg de stappen: eerst <b>luisteren</b>, dan <b>stap voor stap</b> spelen (met een hand op de toetsen die laat zien welke vinger speelt), dan <b>op tempo</b> en tot slot <b>helemaal zelf</b>, zonder metronoom en lampjes. Een vinkje betekent: gedaan.',
   },
   {
     route: '#/liedje/mary',
