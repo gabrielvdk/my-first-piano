@@ -13,3 +13,4 @@ imports/
 *.midi
 *.mxl
 *.musicxml
+!web/piratenlied.musicxml
