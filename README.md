@@ -61,7 +61,7 @@ must never be committed: this repository is public.
 Online: https://adiso.nl/notebynote/ (the app itself is at https://adiso.nl/notebynote/app/). It is hosted by the [adiso-site](https://github.com/gabrielvdk/adiso-site) repo: run `node web/publish.mjs ../adiso-site` to copy `web/` into a checkout of it, then commit and push there.
 
 Run locally: `node web/serve.mjs`, then open http://localhost:8080 in Chrome or Edge.
-Without a keyboard you can play with the on-screen keys or the computer keys `a w s e d f t g y h u j k` (C4 to C5; Shift = one octave lower).
+Without a keyboard you can play with the on-screen keys or the computer keyboard, like in music software: the bottom letter row `Z S X D C V G B H N J M` is one octave, the top row `Q 2 W 3 E R 5 T 6 Y 7 U I` the octave above. The letters are shown on the on-screen keys; arrow left/right move them an octave. A short tutorial runs on the first visit and can be replayed with "? Uitleg".
 
 Tests: `node web/music.test.mjs`
 
