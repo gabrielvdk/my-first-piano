@@ -38,3 +38,11 @@ Songs are JSON files in `app/src/main/assets/songs/`. `core`'s tests check every
 
 Only public-domain songs are bundled. Imported songs (e.g. pop music) stay on the tablet and
 must never be committed: this repository is public.
+
+## Web version (in progress)
+
+`web/` is a dependency-free web app using Web MIDI (Chrome or Edge, on Windows and Android).
+It does the same as the Android app's practice screen, including lighting the next key on Casio LK keyboards.
+
+- Run locally: `cd web && python -m http.server 8080`, then open http://localhost:8080 in Chrome or Edge.
+- Tests: `node web/music.test.mjs`

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn Eerste Piano</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e66d0">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Mijn Eerste Piano</h1>
+  <div id="status" class="status off">Geen keyboard</div>
+  <button id="connect">Keyboard verbinden</button>
+</header>
+
+<main>
+  <section class="song">
+    <div class="song-head">
+      <div>
+        <h2 id="title">…</h2>
+        <p id="composer" class="quiet"></p>
+      </div>
+      <div class="controls">
+        <label><input type="checkbox" id="names"> Nootnamen</label>
+        <select id="lights" aria-label="Lampjes">
+          <option value="mistake">Lampjes: na een fout</option>
+          <option value="always">Lampjes: altijd</option>
+          <option value="off">Lampjes: uit</option>
+        </select>
+        <button id="restart" class="ghost">Opnieuw</button>
+      </div>
+    </div>
+    <svg id="staff" viewBox="0 0 1000 260" preserveAspectRatio="xMinYMid slice" role="img" aria-label="Notenbalk"></svg>
+    <p id="message" class="message">Speel de blauwe noot. De app wacht tot je hem goed hebt.</p>
+    <p id="progress" class="quiet"></p>
+    <div id="done" class="done" hidden>
+      <h3>Klaar!</h3>
+      <div id="stars" class="stars"></div>
+      <p id="score"></p>
+      <button id="again">Nog een keer</button>
+    </div>
+  </section>
+
+  <div id="keys" class="keys" aria-label="Toetsen op het scherm"></div>
+
+  <details class="debug">
+    <summary>Verbinding en test</summary>
+    <p class="quiet">Zet op het keyboard <b>MIDI In Navigate</b> op <b>Right hand off</b>: dan lichten de toetsen op zonder geluid. Op Off doen de lampjes niets.</p>
+    <button id="testLights" class="ghost">Test lampjes</button>
+    <button id="testSound" class="ghost">Testnoot (C4)</button>
+    <ul id="log" class="log"></ul>
+  </details>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
