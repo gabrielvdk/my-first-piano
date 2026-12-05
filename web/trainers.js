@@ -1,4 +1,5 @@
 // The two trainers: reading single notes, and knowing your finger numbers.
+import { askResume } from './resume.js';
 import { pitchOf, spell, spelledName, dutchName } from './music.js';
 import { whitePitch } from './fingering.js';
 import { drawSingleNote, el } from './staff.js';
@@ -39,6 +40,23 @@ function levelButtons(box, levels, passed, onPick) {
   }
 }
 
+/** Picking a level where you stopped halfway a round: carry on, or start the round again. */
+function pickLevel(store, kind, lv, start) {
+  const was = store.getPaused(kind, lv.n);
+  if (!was || !(was.i > 0 && was.i < ROUND)) { start(lv); return; }
+  askResume({
+    where: `Je was bij ${was.i + 1} van ${ROUND} in niveau ${lv.n}.`,
+    resumeText: `Verder bij ${was.i + 1} van ${ROUND}.`,
+    onResume: () => start(lv, was),
+    onRestart: () => start(lv),
+  });
+}
+/** After each answer: remember how far the round is (or forget it when it is done). */
+function rememberRound(store, kind, S) {
+  if (S.i > 0 && S.i < ROUND) store.setPaused(kind, S.level.n, { i: S.i, results: S.results });
+  else store.clearPaused(kind, S.level.n);
+}
+
 // =====================================================================
 // Note reading
 // =====================================================================
@@ -74,7 +92,7 @@ export function readingTrainer(ctx) {
 
   function enter() {
     $('readPlay').hidden = true;
-    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => start(lv)));
+    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => pickLevel(store, 'read', lv, start)));
     keyboard.build(48, 84);
     ctx.setNoteHandler(onNote);
     return () => { clearTimeout(timer); S = null; };
@@ -89,10 +107,12 @@ export function readingTrainer(ctx) {
     return 1 + misses * 2 + slow;
   }
 
-  function start(level) {
+  /** was: where you stopped last time, to carry on there. */
+  function start(level, was = null) {
     const pitches = level.notes.map((n) => pitchOf(n.step, n.alter));
     keyboard.build(Math.min(...pitches) - 2, Math.max(...pitches) + 2);
-    S = { level, i: 0, results: [], prev: null };
+    if (!was) store.clearPaused('read', level.n);
+    S = { level, i: was?.i ?? 0, results: was?.results ?? [], prev: null };
     $('readPlay').hidden = false;
     $('readResult').hidden = true;
     $('readTitle').textContent = `${level.n}. ${level.title}`;
@@ -104,6 +124,7 @@ export function readingTrainer(ctx) {
   function next() {
     clearTimeout(timer);
     lightsOff();
+    rememberRound(store, 'read', S);
     if (S.i >= ROUND) { finish(); return; }
     const n = weightedPick(S.level.notes, weight, S.prev);
     S.prev = n;
@@ -198,7 +219,7 @@ export function readingTrainer(ctx) {
       row.appendChild(b);
     }
     $('readMsg').textContent = '';
-    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => start(lv)));
+    levelButtons($('readLevels'), READ_LEVELS, (lv) => (store.readingStats().levels[lv.n] ?? 0) >= 0.9, (lv) => ctx.whenInput(() => pickLevel(store, 'read', lv, start)));
   }
 
   return { enter };
@@ -227,7 +248,7 @@ export function fingerTrainer(ctx) {
 
   function enter() {
     $('fingerPlay').hidden = true;
-    levelButtons($('fingerLevels'), FINGER_LEVELS, (lv) => (store.readingStats().fingers?.[lv.n] ?? 0) >= 0.9, start);
+    levelButtons($('fingerLevels'), FINGER_LEVELS, (lv) => (store.readingStats().fingers?.[lv.n] ?? 0) >= 0.9, (lv) => pickLevel(store, 'finger', lv, start));
     keyboard.build(48, 84);
     ctx.setNoteHandler(onNote);
     return () => { clearTimeout(timer); S = null; };
@@ -239,10 +260,12 @@ export function fingerTrainer(ctx) {
     setLights(new Map(S.level.keys.map((k) => [k.pitch, k.hand])), new Map(S.level.keys.map((k) => [k.pitch, { cls: 'hint', label: k.finger }])));
   }
 
-  function start(level) {
+  /** was: where you stopped last time, to carry on there (you place your hand first either way). */
+  function start(level, was = null) {
     const ps = level.keys.map((k) => k.pitch);
     keyboard.build(Math.min(...ps) - 3, Math.max(...ps) + 3);
-    S = { level, i: 0, results: [], prev: null, placing: true };
+    if (!was) store.clearPaused('finger', level.n);
+    S = { level, i: was?.i ?? 0, results: was?.results ?? [], prev: null, placing: true };
     $('fingerPlay').hidden = false;
     $('fingerResult').hidden = true;
     $('fingerTitle').textContent = `${level.n}. ${level.title}`;
@@ -258,6 +281,7 @@ export function fingerTrainer(ctx) {
   function next() {
     clearTimeout(timer);
     lightsOff();
+    rememberRound(store, 'finger', S);
     if (S.i >= ROUND) { finish(); return; }
     const k = weightedPick(S.level.keys, () => 1, S.prev);
     S.prev = k;
@@ -341,7 +365,7 @@ export function fingerTrainer(ctx) {
       row.appendChild(b);
     }
     msg('');
-    levelButtons($('fingerLevels'), FINGER_LEVELS, (lv) => (store.readingStats().fingers?.[lv.n] ?? 0) >= 0.9, start);
+    levelButtons($('fingerLevels'), FINGER_LEVELS, (lv) => (store.readingStats().fingers?.[lv.n] ?? 0) >= 0.9, (lv) => pickLevel(store, 'finger', lv, start));
   }
 
   return { enter };

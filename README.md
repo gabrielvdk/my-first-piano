@@ -72,6 +72,9 @@ must never be committed: this repository is public.
   practice, or the tutorial on a first visit), a dialog asks how you play and shows each way as a tile with a big picture and one short Dutch line:
   keyboard with a cable, microphone, computer keys (hidden on touch devices) or the screen. Keyboard continues into the
   connection guide when none is connected. The choice is remembered; change it in the header or under Instellingen.
+- **Gestopt? Doorgaan of opnieuw** (`resume.js`): stopping halfway a step-by-step run (leaving it, or closing the app),
+  a lesson, or a reading or finger round, and coming back offers "Doorgaan" (where you were) or "Opnieuw beginnen".
+  Pressing Stop while listening or on tempo offers the same, from the bar you were in. Kept a week (`store.getPaused`).
 - **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
 - **Microfoon**: practise on an acoustic piano or a keyboard without a cable. The app listens through the
   microphone (`pitch.js`: YIN pitch detection; a new note starts when the loudness jumps, so striking the same

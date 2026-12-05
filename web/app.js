@@ -1,5 +1,5 @@
 // Note by Note (web version of Mijn Eerste Piano): songs, practice modes, song import and the trainers.
-import { WaitMode, TempoMode, steps, barRange, songLength, dutchName, dutchNameWithOctave, isBlack, noteName, spell, measureBeats } from './music.js';
+import { WaitMode, TempoMode, steps, barRange, barAt, songLength, dutchName, dutchNameWithOctave, isBlack, noteName, spell, measureBeats } from './music.js';
 import { Midi, RIGHT_NAV, LEFT_NAV } from './midi.js';
 import { StaffView } from './staff.js';
 import { builtinSongs, LEVELS } from './songs.js';
@@ -13,6 +13,7 @@ import { readingTrainer, fingerTrainer } from './trainers.js';
 import { drawHand, tipFor } from './hand.js';
 import { createTour } from './tour.js';
 import { createInputPicker, inputName } from './inputpick.js';
+import { askResume, closeResume } from './resume.js';
 import { lessonCourse } from './lessons.js';
 import { createConnectGuide } from './connect.js';
 
@@ -265,6 +266,7 @@ function show(view) {
   for (const a of document.querySelectorAll('[data-nav]')) a.classList.toggle('active', a.dataset.nav === view || (view === 'song' && a.dataset.nav === 'home'));
 }
 function route() {
+  closeResume();
   leaveView?.();
   leaveView = null;
   noteHandler = null;
@@ -628,11 +630,45 @@ function startRun() {
 function startWait() {
   const [from, to] = section();
   P.wait = new WaitMode(P.song, { hands: P.hands, from, to });
+  P.waitKey = `${P.song.id}|${P.hands}|${P.from}-${P.to}`;
   P.lastWrong = null;
   P.mistakeOnStep = null;
+  P.choosing = false;
   P.staff.showCursor(true);
   if (!P.wait.steps.length) { message('In deze maten speelt deze hand niets. Kies andere maten of de andere hand.'); return; }
+  // Stopped halfway last time (left the step, closed the app)? Then you choose: carry on, or start again.
+  const was = store.getPaused('wait', P.waitKey);
+  const total = P.wait.steps.length;
+  if (was && was.index > 0 && was.index < total) {
+    P.choosing = true;
+    onStepChanged();
+    lightsOff();
+    clearTimeout(P.hintTimer);
+    hideHandLayer();
+    askResume({
+      where: `Je was bij noot ${was.index + 1} van ${total}.`,
+      resumeText: `Verder bij noot ${was.index + 1}.`,
+      onResume: () => {
+        const w = P.wait;
+        w.index = was.index; w.correct = was.correct; w.wrong = was.wrong;
+        if (was.mistakes?.length === total) w.mistakes = was.mistakes;
+        w.hinted = new Set(was.hinted ?? []);
+        P.choosing = false;
+        onStepChanged();
+      },
+      onRestart: () => { store.clearPaused('wait', P.waitKey); P.choosing = false; onStepChanged(); },
+    });
+    return;
+  }
   onStepChanged();
+}
+
+/** Remembers how far you are in step by step, so you can carry on after stopping. */
+function rememberWait() {
+  const w = P.wait;
+  if (!w || P.choosing || !P.waitKey) return;
+  if (w.finished || w.index === 0) store.clearPaused('wait', P.waitKey);
+  else store.setPaused('wait', P.waitKey, { index: w.index, correct: w.correct, wrong: w.wrong, mistakes: w.mistakes, hinted: [...w.hinted] });
 }
 
 function onStepChanged() {
@@ -644,6 +680,7 @@ function onStepChanged() {
   P.staff.scrollTo(w.finished ? section()[1] : w.current[0].beat);
   P.staff.wrong(P.lastWrong, w.current[0]?.beat ?? 0, P.lastWrong != null ? spell(P.lastWrong, P.song.key) : null);
   $('progress').textContent = w.finished ? '' : `Noot ${w.index + 1} van ${w.steps.length}`;
+  rememberWait();
   if (w.finished) { finishWait(); return; }
   if (P.lastWrong == null) coachCurrent();
   P.stepStartedAt = performance.now();
@@ -703,7 +740,7 @@ function scheduleHint() {
 
 function onWaitNote(pitch) {
   const w = P.wait;
-  if (!w || w.finished) return;
+  if (!w || w.finished || P.choosing) return;
   const r = w.play(pitch);
   if (r === 'ignored') return;
   if (r === 'wrong') {
@@ -749,10 +786,13 @@ function clickUnit(song) {
   return 4 / d;
 }
 
-function startTempo() {
-  const [from, to] = section();
+/** resumeAt: carry on from this beat (a bar start) after Stop, keeping the results before it. */
+function startTempo(resumeAt = null) {
+  const [first, to] = section();
+  const from = resumeAt ?? first;
   const song = P.song;
-  P.tempo = new TempoMode(song, { hands: P.hands, from, to });
+  if (resumeAt == null) P.tempo = new TempoMode(song, { hands: P.hands, from: first, to });
+  else forgetFrom(P.tempo, resumeAt);
   const secPerBeat = 60 / (song.tempo * (P.speed / 100));
   const measure = measureBeats(song);
   const unit = clickUnit(song);
@@ -762,7 +802,7 @@ function startTempo() {
   const msAt = (beat) => t0 + (beat - from) * secPerBeat * 1000;
   P.staff.showCursor(false);
   P.staff.showPlayhead(true);
-  P.staff.paint(() => '');
+  if (resumeAt == null) P.staff.paint(() => ''); else paintTempoNote();
   // Count-in and metronome.
   if (P.metro) {
     for (let b = -countIn; b < to - from - 1e-6; b += unit) {
@@ -796,6 +836,13 @@ function startTempo() {
     P.raf = requestAnimationFrame(tick);
   };
   P.raf = requestAnimationFrame(tick);
+}
+
+/** Forgets what was played from `beat` on, to play that part again. */
+function forgetFrom(t, beat) {
+  for (const n of t.notes) if (n.beat >= beat - 1e-6) t.results.delete(n);
+  t.wrongAt = t.wrongAt.filter((x) => x < beat);
+  t.wrong = t.wrongAt.length;
 }
 
 function schedule(ms, fn) {
@@ -843,12 +890,14 @@ function finishTempo() {
 }
 
 // ---------- Listen ----------
-function startListen() {
-  const [from, to] = section();
+function startListen(resumeAt = null) {
+  const [first, to] = section();
+  const from = resumeAt ?? first;
   const song = P.song;
   const secPerBeat = 60 / (song.tempo * (P.speed / 100));
   const t0 = performance.now() + 400;
   const msAt = (beat) => t0 + (beat - from) * secPerBeat * 1000;
+  P.beatAt = (ms) => from + (ms - t0) / 1000 / secPerBeat;
   P.staff.showPlayhead(true);
   const groups = steps(song, { hands: 'RL', from, to });
   for (const g of groups) {
@@ -870,7 +919,7 @@ function startListen() {
       lightsOff();
       P.staff.showPlayhead(false);
       P.staff.paint(() => '');
-      P.staff.scrollTo(from);
+      P.staff.scrollTo(first);
       $('stopBtn').hidden = true;
       $('startBtn').hidden = false;
       store.markStep(P.song.id, 'listen');
@@ -984,8 +1033,33 @@ $('barTo').onchange = () => { P.to = Number($('barTo').value); P.from = Math.min
 $('wholeSong').onclick = () => { P.from = 0; P.to = P.song.bars.length - 1; setup(); };
 $('names').onchange = () => { settings.names = $('names').checked; store.saveSettings(); setup(); };
 $('fingers').onchange = () => { settings.fingers = $('fingers').checked; store.saveSettings(); setup(); };
-$('startBtn').onclick = () => startRun();
-$('stopBtn').onclick = () => { stopRun(); setup(); };
+$('startBtn').onclick = () => {
+  if (P.mode === 'wait' && P.waitKey) store.clearPaused('wait', P.waitKey); // "Opnieuw beginnen"
+  startRun();
+};
+// Stop while listening or playing on tempo: carry on from the bar where you were, or start again.
+$('stopBtn').onclick = () => {
+  const beat = P.running && P.beatAt ? P.beatAt(performance.now()) : null;
+  const mode = P.mode;
+  stopRun();
+  const [from, to] = section();
+  if (beat == null || beat < from + 0.5 || beat > to - 0.5) { setup(); return; }
+  const bar = barAt(P.song, beat);
+  const barStart = Math.max(from, P.song.bars[bar]);
+  P.staff.showPlayhead(false);
+  message('Gestopt.');
+  askResume({
+    where: `Je was bij maat ${bar + 1} van ${P.song.bars.length}.`,
+    resumeText: `Verder vanaf maat ${bar + 1}.`,
+    onResume: () => {
+      P.running = true;
+      $('startBtn').hidden = true;
+      $('stopBtn').hidden = false;
+      if (mode === 'tempo') startTempo(barStart); else startListen(barStart);
+    },
+    onRestart: () => { setup(); startRun(); },
+  });
+};
 window.addEventListener('resize', () => { if (!$('view-song').hidden && P.song && !P.running) setup(); });
 
 // =====================================================================

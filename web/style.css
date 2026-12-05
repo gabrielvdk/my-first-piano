@@ -327,6 +327,11 @@ dialog select { width:100%; margin:10px 0 16px; }
 .inputpick-found { color:var(--green); }
 .inputpick-warn { color:var(--accent); }
 .inputpick-later { margin:4px 0 0; font-size:14px; }
+.resume-card { width:min(520px, calc(100vw - 24px)); }
+.resume-card h3 { margin-bottom:6px; }
+.resume-where { margin:0 0 14px; font-size:16px; }
+.resume-card .inputpick-icon svg { width:52px; height:52px; }
+.resume-card .inputpick-option.on .inputpick-icon svg { fill:var(--blue); }
 .inputsetting { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 0 14px; margin-bottom:8px; border-bottom:1px solid var(--line); font-size:17px; }
 /* Tuning the piano for the microphone (Instellingen) */
 /* The log of heard keys (Instellingen), folded under the on-screen keyboard. */

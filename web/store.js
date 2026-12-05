@@ -31,6 +31,18 @@ export const DEFAULT_SETTINGS = {
 export const settings = load('settings', DEFAULT_SETTINGS);
 export const saveSettings = () => save('settings', settings);
 
+// ---------- Stopped halfway ----------
+// Where you stopped in a song step, a lesson or a trainer round, so you can carry on later.
+// { [kind:key]: { ...state, at: timestamp } }. Kept for a week.
+const paused = load('paused', {});
+const WEEK = 7 * 24 * 3600 * 1000;
+export function getPaused(kind, key) {
+  const p = paused[`${kind}:${key}`];
+  return p && Date.now() - p.at < WEEK ? p : null;
+}
+export function setPaused(kind, key, state) { paused[`${kind}:${key}`] = { ...state, at: Date.now() }; save('paused', paused); }
+export function clearPaused(kind, key) { if (paused[`${kind}:${key}`]) { delete paused[`${kind}:${key}`]; save('paused', paused); } }
+
 // ---------- Progress per song ----------
 // { [songId]: { plan: { [stepId]: true }, stars: { [stepId]: 1..3 }, last: timestamp } }
 const progress = load('progress', {});
