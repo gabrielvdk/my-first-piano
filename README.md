@@ -51,8 +51,21 @@ must never be committed: this repository is public.
 - **Op tempo**: count-in and metronome, the app plays the hand you are not practising; timing is scored.
 - **Finger numbers** are worked out automatically (`fingering.js`) and shown above/below the notes,
   with a marker where the hand has to move.
-- **Mijn liedjes**: import MusicXML (`.musicxml`, `.xml` or compressed `.mxl`). Imported songs stay in
-  the browser's localStorage on that device only, together with progress and settings.
+- **Mijn liedjes**: import sheet music, all offline in the browser. Imported songs stay in the browser's
+  localStorage on that device only, together with progress and settings. Formats (recognised by content, then name):
+  - MusicXML (`.musicxml`, `.xml`, compressed `.mxl`): one part; a piano part's two staves are the two hands.
+  - MuseScore 3 and 4 (`.mscz`, `.mscx`): the same, read from MuseScore's own XML. MuseScore 2 files are refused
+    with a hint to re-save them in MuseScore 4.
+  - MIDI (`.mid`, `.midi`): no hands or spelling in the file, so timing snaps to sixteenths, the key comes from the
+    file or is guessed, drums are left out, and a note lasts until the next one in its hand. Choices, best guess
+    first: two tracks as right and left hand (piano files), one piano track split at middle C, one track as the
+    melody (top note only), or melody + lowest part.
+  - ABC (`.abc`): voices, chords, ties, broken rhythm, triplets, inline fields; a bass-clef voice is the left hand.
+    Grace notes, decorations and chord symbols are skipped. A file with several tunes offers each one.
+  - MusiCAD (`.mc`, a Dutch notation program): built from the syntax on wiki.musicad.com without a real file to
+    test yet. Each `stem` is a voice, `=b` makes it the left hand, `&` is a chord note.
+  With more than one choice the app asks which part to practise. Bars, ties over bar lines and rests are tidied
+  in `songtools.js`.
 - **Noten lezen**: single notes to find on the keyboard, seven levels (treble, bass, both clefs,
   sharps and flats). Notes you miss or find slowly come back more often.
 - **Vingers**: learn finger numbers without looking: a finger number appears, play the key under it.
@@ -79,7 +92,10 @@ Tests: `node web/music.test.mjs`
 | `music.js` | Note names, spelling, wait and tempo scoring |
 | `notation.js`, `songs.js` | Compact song notation and the 25 built-in songs |
 | `fingering.js` | Automatic fingering and hand positions |
-| `musicxml.js`, `xml.js` | MusicXML and .mxl import |
+| `importer.js` | Recognises a song file and offers the ways to use it |
+| `musicxml.js`, `xml.js`, `zip.js` | MusicXML and .mxl import; zip reading |
+| `mscz.js`, `midifile.js`, `abc.js`, `musicad.js` | MuseScore, MIDI, ABC and MusiCAD import |
+| `songtools.js` | Shared finishing of imports: key guess, bars, ties over bar lines, rests |
 | `staff.js` | Sheet music drawing (treble and bass staff) |
 | `midi.js`, `audio.js` | Keyboard connection and key lights; sound on the tablet |
 | `pitch.js` | Microphone input: pitch detection and note starts |

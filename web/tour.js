@@ -33,7 +33,7 @@ const STEPS = (ctx) => [
     route: '#/',
     target: '#continue',
     title: 'Kies een liedje',
-    text: 'Er zijn 25 liedjes, van heel makkelijk naar moeilijk. Begin bovenaan. Met deze knop ga je steeds verder waar je gebleven was. Je eigen bladmuziek (MusicXML) voeg je onderaan toe.',
+    text: 'Er zijn 25 liedjes, van heel makkelijk naar moeilijk. Begin bovenaan. Met deze knop ga je steeds verder waar je gebleven was. Je eigen bladmuziek (MusicXML, MuseScore, MIDI, ABC of MusiCAD) voeg je onderaan toe.',
   },
   {
     route: '#/liedje/mary',

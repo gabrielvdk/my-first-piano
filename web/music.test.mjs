@@ -5,6 +5,12 @@ import { parseLine, buildSong } from './notation.js';
 import { builtinSongs, LEVELS } from './songs.js';
 import { fingerSong, startPosition } from './fingering.js';
 import { importMusicXml, partsOf, musicXmlText } from './musicxml.js';
+import { abcChoices, importAbc } from './abc.js';
+import { parseMidiFile, midiChoices, importMidi } from './midifile.js';
+import { mscxText, importMscx } from './mscz.js';
+import { musicadChoices, importMusicad } from './musicad.js';
+import { finishSong, guessKey } from './songtools.js';
+import { detectFormat, readSongFile } from './importer.js';
 import { yin, midiOf, NoteTracker, keyOffset } from './pitch.js';
 import { LESSONS, knownAfter, stepOf } from './lessondata.js';
 
@@ -191,6 +197,149 @@ const mxl = await zip([
   ['score/song.musicxml', xml],
 ]);
 assert.equal(importMusicXml(await musicXmlText(mxl)).title, 'Test & Piano');
+
+// ---------- Other import formats: ABC, MIDI, MuseScore, MusiCAD ----------
+const short = (s, hand) => s.notes.filter((n) => !hand || n.hand === hand).map((n) => `${n.beat}:${n.pitch}/${n.duration}${n.tied ? '~' : ''}`).join(' ');
+
+// ABC: key, lengths, broken rhythm, triplets, ties, pickup, accidentals within a bar.
+{
+  const abc = `X:1\nT:Test ABC\nC:Trad.\nM:3/4\nL:1/8\nQ:1/4=100\nK:G\nD2 | G2 B2 d2 | c>B A2 ^c c | c2 G4- | G6 |]\n`;
+  assert.deepEqual(abcChoices(abc).map((c) => c.value), ['0:0']);
+  const s = importAbc(abc);
+  assert.equal(s.title, 'Test ABC');
+  assert.equal(s.composer, 'Trad.');
+  assert.equal(s.tempo, 100);
+  assert.equal(s.key, 1);
+  assert.deepEqual(s.time, [3, 4]);
+  assert.deepEqual(s.bars, [0, 1, 4, 7, 10]); // a pickup of one beat
+  assert.equal(short(s), '0:62/1 1:67/1 2:71/1 3:74/1 4:72/0.75 4.75:71/0.25 5:69/1 6:73/0.5 6.5:73/0.5 7:72/1 8:67/2 10:67/3~', '^c carries through its bar, not the next');
+  assert.equal(s.source, 'abc');
+  // Two voices: bass clef = left hand; [CEG] chords; F major has B flat.
+  const two = `X:1\nT:Twee\nM:4/4\nL:1/4\nK:F\nV:1 name="Rechts"\nV:2 clef=bass name="Links"\n[V:1] F A c B | [FAc]4 |]\n[V:2] F,,2 C,2 | F,,4 |]\n`;
+  assert.deepEqual(abcChoices(two).map((c) => c.value), ['0:all', '0:0', '0:1']);
+  const t = importAbc(two);
+  assert.equal(short(t, 'R'), '0:65/1 1:69/1 2:72/1 3:70/1 4:65/4 4:69/4 4:72/4');
+  assert.equal(short(t, 'L'), '0:41/2 2:48/2 4:41/4');
+  assert.equal(t.notes.find((n) => n.pitch === 70).alter, -1);
+  // Triplets.
+  const trip = importAbc('X:1\nM:2/4\nL:1/8\nK:C\n(3cde f2 |]\n');
+  assert.deepEqual(trip.notes.map((n) => +n.duration.toFixed(3)), [0.333, 0.333, 0.333, 1]);
+  assert.throws(() => abcChoices('hallo'), /geen ABC/);
+}
+
+// MIDI: a two-track piano file (right and left hand), written here byte by byte.
+function smf(tracks, ppq = 480) {
+  const vlq = (n) => { const b = [n & 0x7f]; while ((n >>= 7)) b.unshift((n & 0x7f) | 0x80); return b; };
+  const chunk = (id, data) => [...enc.encode(id), (data.length >>> 24) & 255, (data.length >> 16) & 255, (data.length >> 8) & 255, data.length & 255, ...data];
+  const out = chunk('MThd', [0, 1, 0, tracks.length, ppq >> 8, ppq & 255]);
+  for (const t of tracks) {
+    const ev = [];
+    let now = 0;
+    const all = t.flatMap((e) => (e.note ? [[e.at, [0x90 | (e.ch ?? 0), e.note, 80]], [e.at + e.len, [0x80 | (e.ch ?? 0), e.note, 0]]] : [[e.at, e.raw]]));
+    all.sort((a, b) => a[0] - b[0]);
+    for (const [at, data] of all) { ev.push(...vlq(at - now), ...data); now = at; }
+    ev.push(0, 0xff, 0x2f, 0);
+    out.push(...chunk('MTrk', ev));
+  }
+  return new Uint8Array(out);
+}
+{
+  const name = (s) => ({ at: 0, raw: [0xff, 0x03, s.length, ...enc.encode(s)] });
+  const q = 480;
+  const meta = [{ at: 0, raw: [0xff, 0x51, 3, 0x07, 0xa1, 0x20] }, { at: 0, raw: [0xff, 0x58, 4, 3, 2, 24, 8] }, { at: 0, raw: [0xff, 0x59, 2, 1, 0] }];
+  // Right hand slightly off the beat (played, not written); left hand a held chord over the bar line.
+  const rh = [name('Right'), ...[67, 69, 71, 72, 74, 72].map((note, i) => ({ at: i * q + (i % 2 ? 7 : -0), len: q - 20, note }))];
+  const lh = [name('Left'), { at: 0, len: 4 * q, note: 43, ch: 1 }, { at: 0, len: 4 * q, note: 50, ch: 1 }];
+  const drums = [name('Drums'), { at: 0, len: 100, note: 36, ch: 9 }];
+  const bytes = smf([meta, rh, lh, drums]);
+  assert.equal(detectFormat('liedje.mid', bytes), 'midi');
+  const choices = midiChoices(bytes);
+  assert.equal(choices[0].value, 'pair:0:1', 'right + left track as two hands first');
+  assert.ok(!choices.some((c) => /Drums/.test(c.label)), 'no drums');
+  const s = importMidi(bytes, { choice: choices[0].value, fileName: 'Mijn_liedje.mid' });
+  assert.equal(s.title, 'Mijn liedje');
+  assert.equal(s.tempo, 120);
+  assert.deepEqual(s.time, [3, 4]);
+  assert.equal(s.key, 1);
+  assert.equal(short(s, 'R'), '0:67/1 1:69/1 2:71/1 3:72/1 4:74/1 5:72/1');
+  assert.equal(short(s, 'L'), '0:43/3 0:50/3 3:43/1~ 3:50/1~', 'held over the bar line = tied');
+  assert.equal(s.notes.find((n) => n.pitch === 66) ?? null, null);
+  assert.deepEqual(s.bars, [0, 3]);
+  // The melody choice takes only the top note of a chord.
+  const mel = importMidi(smf([[{ at: 0, len: q, note: 60 }, { at: 0, len: q, note: 64 }, { at: q, len: q, note: 62 }]]), { choice: 'mel:0' });
+  assert.equal(short(mel), '0:64/1 1:62/1');
+}
+
+// MuseScore 4 (.mscz): a piano part with two staves, a tuplet, a tie, a grace note and fingering.
+{
+  const chord = (type, notes, extra = '') => `<Chord>${extra}<durationType>${type}</durationType>${notes}</Chord>`;
+  const note = (pitch, tpc, extra = '') => `<Note>${extra}<pitch>${pitch}</pitch><tpc>${tpc}</tpc></Note>`;
+  const mscx = `<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.40"><Score><Division>480</Division>
+<metaTag name="workTitle">Proef</metaTag><metaTag name="composer">Wij</metaTag>
+<Part id="1"><Staff><StaffType group="pitched"/></Staff><Staff><defaultClef>F</defaultClef></Staff><trackName>Piano</trackName></Part>
+<Staff id="1">
+<Measure><voice><KeySig><concertKey>-1</concertKey></KeySig><TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig><Tempo><tempo>1.5</tempo></Tempo>
+${chord('quarter', note(65, 13, '<Fingering><text>1</text></Fingering>'))}
+<Tuplet><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>${chord('eighth', note(67, 15))}${chord('eighth', note(69, 17))}${chord('eighth', note(70, 12))}<endTuplet/>
+</voice></Measure>
+<Measure><voice>${chord('eighth', note(74, 16), '<acciaccatura/>')}${chord('half', note(72, 14, '<Spanner type="Tie"><Tie/><next><location><measures>1</measures></location></next></Spanner>'))}</voice></Measure>
+<Measure><voice>${chord('quarter', note(72, 14, '<Spanner type="Tie"><prev><location><measures>-1</measures></location></prev></Spanner>'))}<Rest><durationType>quarter</durationType></Rest></voice></Measure>
+</Staff>
+<Staff id="2">
+<Measure><voice><Rest><durationType>measure</durationType><duration>2/4</duration></Rest></voice></Measure>
+<Measure><voice>${chord('half', note(53, 13) + note(60, 14))}</voice></Measure>
+<Measure><voice><Rest><durationType>measure</durationType><duration>2/4</duration></Rest></voice></Measure>
+</Staff></Score></museScore>`;
+  const file = await zip([
+    ['META-INF/container.xml', '<container><rootfiles><rootfile full-path="score_style.mss"/><rootfile full-path="Proef.mscx"/></rootfiles></container>'],
+    ['score_style.mss', '<museScore/>'],
+    ['Proef.mscx', mscx],
+  ]);
+  assert.equal(detectFormat('proef.mscz', file), 'mscz');
+  const read = await readSongFile('proef.mscz', file);
+  assert.deepEqual(read.choices.map((c) => c.label), ['Piano (twee handen, 9 noten)']);
+  const s = read.build(read.choices[0].value);
+  assert.equal(s.title, 'Proef');
+  assert.equal(s.composer, 'Wij');
+  assert.equal(s.tempo, 90);
+  assert.equal(s.key, -1);
+  assert.deepEqual(s.time, [2, 4]);
+  assert.deepEqual(s.bars, [0, 2, 4]);
+  assert.equal(short(s, 'R').replace(/(\d\.\d{3})\d+/g, '$1'), '0:65/1 1:67/0.333 1.333:69/0.333 1.666:70/0.333 2:72/2 4:72/1~');
+  assert.equal(s.notes.find((n) => n.pitch === 70).alter, -1, 'B flat from tpc 12');
+  assert.equal(s.notes[0].finger, 1);
+  assert.equal(short(s, 'L'), '2:53/2 2:60/2');
+  assert.ok(s.rests.some((r) => r.hand === 'L' && r.beat === 0 && r.duration === 2));
+  assert.equal(s.source, 'mscz');
+  // The plain .mscx works too, and MuseScore 2 files get a clear message.
+  assert.equal(importMscx(await mscxText(enc.encode(mscx))).title, 'Proef');
+  assert.throws(() => importMscx('<museScore version="2.06"><Score/></museScore>'), /MuseScore 4/);
+}
+
+// MusiCAD (.mc): the example from the MusiCAD wiki plus a left-hand voice.
+{
+  const mc = `melodie "Welkom";\n! commentaar\nstem "1e stem";\n!# iInstrument=21;iStaffNr=0;\n 0 =v; 0 =G; 0 =4/4;\n G5 1/8 ~; 0 _G7; F# 1/8; G; F#; G; A; G; F;\n G5 1/2 c; 0 _G; R 1/4; F5 1/12 {; F# 1/4 v3; 0 :|;\nstem "Links";\n 0 =b;\n G3 1/2; D4 &; D3 1/2 (; D3 1/2 ); G2 1/2;\n`;
+  assert.equal(detectFormat('welkom.mc', enc.encode(mc)), 'musicad');
+  assert.deepEqual(musicadChoices(mc).map((c) => c.value), ['all', '0', '1']);
+  const s = importMusicad(mc);
+  assert.equal(s.title, 'Welkom');
+  assert.equal(s.key, 1);
+  assert.equal(short(s, 'R'), '0:79/0.5 0.5:78/0.5 1:79/0.5 1.5:78/0.5 2:79/0.5 2.5:81/0.5 3:79/0.5 3.5:77/0.5 4:79/2 7:78/1');
+  assert.equal(s.notes.find((n) => n.beat === 7).finger, 3);
+  assert.equal(short(s, 'L'), '0:55/2 0:62/2 2:50/2 4:50/2~ 6:43/2');
+  assert.ok(s.rests.some((r) => r.hand === 'R' && r.beat === 6 && r.duration === 1));
+  assert.throws(() => importMusicad('stem "x"; C4 1/4;'), /geen MusiCAD/);
+}
+
+// Finishing: a note over a bar line is tied, odd lengths become drawable values.
+{
+  const s = finishSong({ title: 't', time: [4, 4], key: 0, notes: [{ pitch: 60, beat: 3, duration: 2.25, hand: 'R' }] });
+  assert.equal(short(s), '3:60/1 4:60/1~ 5:60/0.25~');
+  assert.deepEqual(s.rests, [{ beat: 0, duration: 3, hand: 'R' }]);
+  assert.equal(guessKey([66, 67, 69, 71, 74, 62, 66]), 1, 'F sharp and no F: G major');
+  assert.throws(() => detectFormat('x.pdf', enc.encode('%PDF-1.4')), /ken ik niet/);
+}
 
 // ---------- Microphone: pitch detection ----------
 const SR = 48000;

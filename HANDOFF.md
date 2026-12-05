@@ -20,7 +20,7 @@ https://claude.ai/artifact/RRhcJ1C3P4S3P8FRjmfZDW
   **Toetsenbord** (computer keys; hidden on touch devices) and **Scherm** (tap the on-screen piano).
 - Pop songs: the family gets them legally (e.g. MuseScore or Musicnotes MusicXML), and imports them in the app,
   where they stay in the browser. **Never commit pop songs: this repo is public.** `.gitignore` blocks `*.mid`,
-  `*.musicxml`, `*.mxl` and `imports/`. The one exception is `web/piratenlied.musicxml`, the person's own
+  `*.musicxml`, `*.mxl`, `*.mscz`, `*.abc`, `*.mc` and `imports/`. The one exception is `web/piratenlied.musicxml`, the person's own
   waltz, which they approved as the built-in example "Piratenlied (voorbeeld)". A request to transcribe
   Lewis Capaldi's "Someone You Loved" from a PDF was declined (copyrighted).
 - **Platform: web app in `web/`**, one codebase for the tablet and Windows, no APK. The Kotlin Android app
@@ -32,7 +32,7 @@ https://claude.ai/artifact/RRhcJ1C3P4S3P8FRjmfZDW
 
 | Area | What |
 | --- | --- |
-| Songs | 25 public-domain songs plus imported MusicXML ("Mijn liedjes", with the deletable Piratenlied example). |
+| Songs | 25 public-domain songs plus imported songs ("Mijn liedjes", with the deletable Piratenlied example). Import reads MusicXML/.mxl, MuseScore .mscz/.mscx, MIDI, ABC and MusiCAD .mc (5 Dec; see README). The .mc reader follows MusiCAD's wiki and is untested on a real file: a sample was asked from the person. |
 | Practice plan | Per song: Luister → stap voor stap (per hand, then together) → op tempo langzaam → echt tempo → **Helemaal zelf** (no metronome, no lights). The step "Hand op zijn plek" was removed on 5 Dec. |
 | Focus view | A song opens on its plan with one Begin/Verder button. A step opens a full-screen view: a slim bar (← Oefenplan, step name, hands, tempo, metronome, **Hand** toggle, Opties), the music (grows with the screen) and the keys. When done: "Nog een keer" / "Volgende" bottom right and the keys hide. Esc goes back. URL: `#/liedje/<id>/oefen/<step>`. |
 | Hand | In stap voor stap, the **Hand** toggle (on by default) draws a hand on the keys that follows the song (moves at hand shifts) and lights the finger that plays. It also turns on finger numbers above the notes. |
